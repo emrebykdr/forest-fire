@@ -1,7 +1,9 @@
-import { lazy, Suspense, useState } from "react"
-import { Box, Map as Harita } from "lucide-react"
+import { lazy, Suspense, useEffect, useRef, useState } from "react"
+import { Maximize, Minimize, Minus, Plus } from "lucide-react"
 import type { DugumDurum, Duzey } from "@/lib/veri"
 import { DUZEY_AD } from "@/lib/bicim"
+import { useKoyu } from "@/lib/tema"
+import { Hap, Secici } from "@/components/ortak"
 import { cn } from "@/lib/utils"
 
 const Saha3D = lazy(() => import("./Saha3D"))
@@ -12,7 +14,7 @@ const RENK: Record<Duzey, string> = {
   ORTA: "var(--duzey-orta)",
   YUKSEK: "var(--duzey-yuksek)",
 }
-const KONUM2D: Record<string, [number, number]> = { N1: [28, 60], N2: [72, 40], N3: [45, 85], N4: [55, 18] }
+const KONUM2D: Record<string, [number, number]> = { N1: [30, 52], N2: [70, 60], N3: [46, 22], N4: [56, 86] }
 
 function webglVar() {
   try {
@@ -23,31 +25,42 @@ function webglVar() {
   }
 }
 
-/** 3D yoksa ya da kapatildiysa: ustten bakis, ayni bilgi. */
+/** Ustten bakis: ayni bilgi, es yukselti egrileriyle. */
 function Saha2D({ dugumler, cevrimici, sec }: { dugumler: DugumDurum[]; cevrimici: (d: DugumDurum) => boolean; sec: (a: string) => void }) {
+  const egriler = Array.from({ length: 12 }, (_, i) => {
+    const y = 6 + i * 8
+    return `M -5 ${y} C 25 ${y - 6 + (i % 3) * 3}, 60 ${y + 7 - (i % 4) * 2}, 105 ${y - 2}`
+  })
   return (
     <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" className="h-full w-full" role="img" aria-label="Saha haritası, üstten görünüm">
-      <defs>
-        <pattern id="agac" width="6" height="6" patternUnits="userSpaceOnUse">
-          <circle cx="3" cy="3" r="0.9" fill="oklch(0.42 0.06 150 / 0.45)" />
-        </pattern>
-      </defs>
-      <rect width="100" height="100" fill="url(#agac)" />
+      {egriler.map((d, i) => (
+        <path key={i} d={d} fill="none" stroke="var(--cizgi)" strokeOpacity={0.35} strokeWidth={0.25} vectorEffect="non-scaling-stroke" />
+      ))}
       {dugumler
         .filter((d) => d.dugum !== "N1" && KONUM2D[d.dugum])
         .map((d) => (
-          <line key={d.dugum} x1={KONUM2D.N1[0]} y1={KONUM2D.N1[1]} x2={KONUM2D[d.dugum][0]} y2={KONUM2D[d.dugum][1]} stroke="oklch(0.78 0.11 205 / 0.5)" strokeWidth="0.3" strokeDasharray="1.2 0.8" />
+          <line
+            key={d.dugum}
+            x1={KONUM2D.N1[0]}
+            y1={KONUM2D.N1[1]}
+            x2={KONUM2D[d.dugum][0]}
+            y2={KONUM2D[d.dugum][1]}
+            stroke="var(--primary)"
+            strokeWidth={1.5}
+            strokeDasharray="5 4"
+            vectorEffect="non-scaling-stroke"
+          />
         ))}
       {dugumler
         .filter((d) => KONUM2D[d.dugum])
         .map((d) => {
           const [x, y] = KONUM2D[d.dugum]
-          const r = cevrimici(d) ? RENK[d.duzey] : "oklch(0.5 0.01 250)"
+          const r = cevrimici(d) ? RENK[d.duzey] : "var(--cizgi)"
           return (
             <g key={d.dugum} onClick={() => sec(d.dugum)} className="cursor-pointer">
-              <circle cx={x} cy={y} r="4" fill={r} opacity="0.15" />
-              <circle cx={x} cy={y} r="1.6" fill={r} />
-              <text x={x + 3} y={y - 2.5} fontSize="3" fill="currentColor" className="font-mono">
+              <circle cx={x} cy={y} r="5" fill={r} opacity="0.14" />
+              <circle cx={x} cy={y} r="1.6" fill="var(--card)" stroke={r} strokeWidth="0.8" />
+              <text x={x + 3} y={y - 2.5} fontSize="3" fill="var(--foreground)" className="font-mono">
                 {d.dugum}
               </text>
             </g>
@@ -56,6 +69,8 @@ function Saha2D({ dugumler, cevrimici, sec }: { dugumler: DugumDurum[]; cevrimic
     </svg>
   )
 }
+
+const ARAC = "flex size-9 items-center justify-center rounded-lg border bg-card text-foreground transition-colors duration-[120ms] hover:bg-muted disabled:opacity-40"
 
 export function SahaBolumu({
   dugumler,
@@ -66,38 +81,98 @@ export function SahaBolumu({
   dugumler: DugumDurum[]
   cevrimici: (d: DugumDurum) => boolean
   sec: (a: string) => void
-  ozet: { durum: string; alt: string; vurgu: string }
+  ozet: { durum: string; alt: string; vurgu: string; aktif: number; toplam: number; guncelleme: number | null }
 }) {
-  const [uc, setUc] = useState(() => localStorage.getItem("saha3d") !== "0" && webglVar())
+  const koyu = useKoyu()
+  const gl = webglVar()
+  const [uc, setUc] = useState(() => localStorage.getItem("saha3d") !== "0" && gl)
+  const [yakinlik, setYakinlik] = useState({ yon: 0, n: 0 })
+  const [tam, setTam] = useState(false)
+  const kutu = useRef<HTMLElement>(null)
   const degis = (v: boolean) => {
     localStorage.setItem("saha3d", v ? "1" : "0")
     setUc(v)
   }
+  useEffect(() => {
+    const f = () => setTam(document.fullscreenElement === kutu.current)
+    document.addEventListener("fullscreenchange", f)
+    return () => document.removeEventListener("fullscreenchange", f)
+  }, [])
+  const tamEkran = async () => {
+    if (document.fullscreenElement) await document.exitFullscreen()
+    else await kutu.current?.requestFullscreen()
+  }
+  const rssi = dugumler.filter((d) => d.rssi).map((d) => d.rssi)
+  const kok = dugumler.find((d) => d.dugum === "N1")
+  const komsular = dugumler.filter((d) => d.dugum !== "N1")
+  const hatAcik = !!kok && cevrimici(kok) && komsular.some(cevrimici)
+
   return (
     <section
+      ref={kutu}
       aria-labelledby="durum-baslik"
-      className="relative h-[440px] overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_50%_70%,oklch(0.3_0.05_145),oklch(0.2_0.03_150)_55%,oklch(0.17_0.012_250))] ring-1 ring-foreground/10"
+      className={cn("overflow-hidden rounded-xl border bg-card", tam && "flex flex-col")}
     >
-      <div className="absolute inset-0">
-        {uc ? (
-          <Suspense fallback={null}>
-            <Saha3D dugumler={dugumler} cevrimici={cevrimici} sec={sec} />
-          </Suspense>
-        ) : (
-          <Saha2D dugumler={dugumler} cevrimici={cevrimici} sec={sec} />
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b p-6">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 id="durum-baslik" className="baslik text-[22px] leading-7 tracking-[-0.02em] md:text-[28px] md:leading-[34px]">
+              Genel sistem durumu: <span className={ozet.vurgu}>{ozet.durum}</span>
+            </h2>
+            <Hap className="bg-birincil-zemin text-birincil-zemin-metin">
+              Aktif düğüm: {ozet.aktif} / {ozet.toplam}
+            </Hap>
+          </div>
+          <p className="mt-1.5 text-[13px] text-muted-foreground">
+            {ozet.guncelleme ? `Son güncelleme: ${new Date(ozet.guncelleme).toLocaleString("tr-TR")} · ` : ""}
+            {ozet.alt}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Secici
+            etiket="Harita görünümü"
+            mono={false}
+            deger={uc ? "3d" : "ust"}
+            secenekler={gl ? [["3d", "3D"], ["ust", "Üstten"]] : [["ust", "Üstten"]]}
+            degis={(v) => degis(v === "3d")}
+          />
+          <button className={ARAC} disabled={!uc} onClick={() => setYakinlik((y) => ({ yon: 1, n: y.n + 1 }))} aria-label="Yakınlaştır">
+            <Plus className="size-4" />
+          </button>
+          <button className={ARAC} disabled={!uc} onClick={() => setYakinlik((y) => ({ yon: -1, n: y.n + 1 }))} aria-label="Uzaklaştır">
+            <Minus className="size-4" />
+          </button>
+          <button className={ARAC} onClick={tamEkran} aria-label={tam ? "Tam ekrandan çık" : "Tam ekran"}>
+            {tam ? <Minimize className="size-4" /> : <Maximize className="size-4" />}
+          </button>
+        </div>
+      </div>
+
+      <div className={cn("relative bg-saha-zemin", tam ? "flex-1" : "h-[400px]")}>
+        <div className="absolute inset-0">
+          {uc ? (
+            <Suspense fallback={null}>
+              <Saha3D dugumler={dugumler} cevrimici={cevrimici} sec={sec} koyu={koyu} yakinlik={yakinlik} />
+            </Suspense>
+          ) : (
+            <Saha2D dugumler={dugumler} cevrimici={cevrimici} sec={sec} />
+          )}
+        </div>
+        {komsular.length > 0 && (
+          <div className="pointer-events-none absolute top-4 right-4 hidden rounded-lg border bg-card px-4 py-2.5 sm:block">
+            <div className="etiket-mono flex gap-4 text-primary uppercase">
+              <span>Wi-Fi komşu doğrulama</span>
+              {rssi.length > 0 && <span className="sayi normal-case">{rssi.join(" / ")} dBm</span>}
+            </div>
+            <div className="mt-0.5 text-[13px] text-foreground">
+              {komsular.map((d) => `N1 ↔ ${d.dugum}`).join(", ")} bağlantısı {hatAcik ? "aktif" : "kesik"}
+            </div>
+          </div>
         )}
       </div>
 
-      {/* metin DOM'da kalir; sahne okunmasa da bilgi burada */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-[oklch(0.17_0.012_250)] via-[oklch(0.17_0.012_250/0.6)] to-transparent p-6 pb-16">
-        <h1 id="durum-baslik" className="baslik-serif text-4xl font-medium md:text-5xl">
-          Durum: <span className={ozet.vurgu}>{ozet.durum}</span>
-        </h1>
-        <p className="mt-2 max-w-md text-sm text-muted-foreground">{ozet.alt}</p>
-      </div>
-
-      <div className="absolute right-4 bottom-4 left-4 z-20 flex flex-wrap items-end justify-between gap-3">
-        <ul className="flex flex-wrap gap-x-3 gap-y-1 rounded-lg bg-black/40 px-3 py-2 text-xs text-white/85 backdrop-blur-sm" aria-label="Renk açıklaması">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/50 px-6 py-2.5">
+        <ul className="etiket-mono flex flex-wrap gap-x-4 gap-y-1 text-foreground" aria-label="Renk açıklaması">
           {(Object.keys(RENK) as Duzey[]).map((d) => (
             <li key={d} className="flex items-center gap-1.5">
               <span className="size-2 rounded-full" style={{ background: RENK[d] }} />
@@ -105,35 +180,11 @@ export function SahaBolumu({
             </li>
           ))}
           <li className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-muted-foreground/50" />
+            <span className="size-2 rounded-full bg-cizgi" />
             Sessiz
           </li>
-          <li className="text-white/60">Konumlar temsilî</li>
         </ul>
-        <div className="flex rounded-lg bg-black/40 p-0.5 text-xs backdrop-blur-sm" role="radiogroup" aria-label="Harita görünümü">
-          {[
-            [true, "3D", Box],
-            [false, "Üstten", Harita],
-          ].map(([v, ad, Ikon]) => {
-            const I = Ikon as typeof Box
-            return (
-              <button
-                key={String(v)}
-                role="radio"
-                aria-checked={uc === v}
-                disabled={v === true && !webglVar()}
-                onClick={() => degis(v as boolean)}
-                className={cn(
-                  "flex min-h-7 items-center gap-1.5 rounded-md px-2.5 py-1 transition-colors duration-150 disabled:opacity-40",
-                  uc === v ? "bg-white/15 text-white hover:bg-white/22" : "text-white/70 hover:bg-white/15 hover:text-white",
-                )}
-              >
-                <I className="size-3.5" />
-                {ad as string}
-              </button>
-            )
-          })}
-        </div>
+        <span className="etiket-mono text-muted-foreground">Temsilî orman topografyası ve düğüm konumları</span>
       </div>
     </section>
   )

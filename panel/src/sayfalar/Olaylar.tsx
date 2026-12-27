@@ -1,20 +1,9 @@
-import { useEffect, useState } from "react"
-import { AlertTriangle, Clock, Power, RefreshCw, TrendingUp, FileWarning } from "lucide-react"
-import { Card, CardContent } from "@/components/ui/card"
+import { useEffect, useMemo, useState } from "react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Bos, DuzeyRozeti, SayfaBaslik, Secici } from "@/components/ortak"
+import { Bos, DuzeyRozeti, Hap, Secici } from "@/components/ortak"
 import { getir, useCanli, useSimdi, type Duzey, type Olay } from "@/lib/veri"
-import { turkce, OLAY_AD, once, saat, tarih } from "@/lib/bicim"
+import { turkce, OLAY_AD, saat, tarih } from "@/lib/bicim"
 import { cn } from "@/lib/utils"
-
-const IKON: Record<string, typeof Clock> = {
-  acilis: Power,
-  saat_ayarlandi: Clock,
-  duzey: TrendingUp,
-  alarm: AlertTriangle,
-  YENIDEN_BASLADI: RefreshCw,
-  BOZUK_MESAJ: FileWarning,
-}
 
 const RESET_NEDEN: Record<number, string> = {
   1: "güç verildi",
@@ -46,7 +35,7 @@ export function olayAciklama(o: Olay): { metin: string; duzey?: Duzey } {
       const al = a.alarm as { duzey?: Duzey; neden?: string; olcut?: number } | null | undefined
       const kim = alarmDugumu(o)
       return {
-        metin: `${kim} alarm verdi${al?.neden ? ": " + turkce(al.neden) : a.neden ? ": " + turkce(String(a.neden)) : ""}${al?.olcut ? ` (${al.olcut} ölçüt)` : ""}, kök düğüm kaydetti`,
+        metin: `${kim} alarm verdi${al?.neden ? ": " + turkce(al.neden) : a.neden ? ": " + turkce(String(a.neden)) : ""}${al?.olcut ? ` (${al.olcut} ölçüt)` : ""}`,
         duzey: (al?.duzey ?? a.duzey) as Duzey,
       }
     }
@@ -59,39 +48,31 @@ export function olayAciklama(o: Olay): { metin: string; duzey?: Duzey } {
   }
 }
 
+/** Olayin turu ve (varsa) duzeyi tek hapta: "Alarm · Orta", "Açılış". */
+export function OlayHapi({ o }: { o: Olay }) {
+  const { duzey } = olayAciklama(o)
+  const ad = OLAY_AD[o.tur] ?? o.tur
+  if (duzey) return <DuzeyRozeti duzey={duzey} onEk={ad} />
+  return <Hap className="bg-muted text-muted-foreground">{ad}</Hap>
+}
+
 export function OlayListesi({ olaylar }: { olaylar: Olay[] }) {
-  const { saatFarki } = useCanli()
   useSimdi(5000)
   if (!olaylar.length) return <Bos>Olay yok</Bos>
   return (
-    <ul className="space-y-3">
+    <ul className="divide-y">
       {olaylar.map((o, i) => {
-        const Ikon = IKON[o.tur] ?? Clock
         const { metin, duzey } = olayAciklama(o)
-        const onemli = o.tur === "alarm"
         return (
-          <li key={(o.id ?? "") + "-" + i} className="flex gap-3">
-            <span
-              className={cn(
-                "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md bg-muted",
-                onemli && "bg-duzey-orta/15 text-duzey-orta",
-              )}
-            >
-              <Ikon className="size-3.5" />
+          <li key={(o.id ?? "") + "-" + i} className="flex items-center gap-3 py-2.5 first:pt-0">
+            <span className="etiket-mono sayi shrink-0 text-foreground" title={tarih(o.alis)}>
+              {saat(o.alis)}
             </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 text-sm">
-                <span className="font-medium">{OLAY_AD[o.tur] ?? o.tur}</span>
-                {o.dugum && <span className="font-mono text-xs text-muted-foreground">{o.tur === "alarm" ? alarmDugumu(o) : o.dugum}</span>}
-                {duzey && <DuzeyRozeti duzey={duzey} kucuk />}
-                <span className="sayi ml-auto shrink-0 font-mono text-xs text-muted-foreground" title={tarih(o.alis)}>
-                  {once(Date.now() + saatFarki - o.alis)}
-                </span>
-              </div>
-              <p className="line-clamp-2 text-xs text-muted-foreground" title={metin}>
-                {metin}
-              </p>
-            </div>
+            <span className="etiket-mono w-6 shrink-0 font-semibold">{o.tur === "alarm" ? alarmDugumu(o) : (o.dugum ?? "—")}</span>
+            <span className="min-w-0 flex-1 truncate text-[13px]" title={metin}>
+              {metin}
+            </span>
+            {duzey ? <DuzeyRozeti duzey={duzey} /> : <Hap className="bg-muted text-muted-foreground">{OLAY_AD[o.tur] ?? o.tur}</Hap>}
           </li>
         )
       })}
@@ -107,16 +88,23 @@ const TURLER: [string, string][] = [
   ["YENIDEN_BASLADI", "Yeniden başlama"],
   ["saat_ayarlandi", "Saat"],
 ]
+const ARALIK: [number, string][] = [
+  [24, "24 sa"],
+  [168, "7 gün"],
+  [720, "30 gün"],
+]
 
 export default function Olaylar() {
-  const { durum, dinle } = useCanli()
+  const { durum, dinle, saatFarki } = useCanli()
+  const simdi = useSimdi(10_000)
   const [tur, setTur] = useState("")
   const [dugum, setDugum] = useState("")
+  const [saatAralik, setSaatAralik] = useState(24)
   const [olaylar, setOlaylar] = useState<Olay[] | null>(null)
 
   useEffect(() => {
     let iptal = false
-    const q = new URLSearchParams({ limit: "500" })
+    const q = new URLSearchParams({ limit: "2000" })
     if (tur) q.set("tur", tur)
     if (dugum) q.set("dugum", dugum)
     getir<Olay[]>("/api/olaylar?" + q).then((o) => !iptal && setOlaylar(o))
@@ -132,65 +120,83 @@ export default function Olaylar() {
     }
   }, [tur, dugum, dinle])
 
+  // sunucu zaman suzgeci sunmuyor; son 2000 kayit icinde tarayicida suzulur
+  const alt = simdi + saatFarki - saatAralik * 3_600_000
+  const gorunen = useMemo(() => olaylar?.filter((o) => o.alis >= alt) ?? null, [olaylar, alt])
+  const aktif = durum?.aktif_alarm ?? 0
+  const sonAlarm = durum ? Math.max(0, ...durum.dugumler.map((d) => d.son_alarm ?? 0)) : 0
   const dugumler: [string, string][] = [["", "Hepsi"], ...(durum?.dugumler.map((d) => [d.dugum, d.dugum] as [string, string]) ?? [])]
 
   return (
     <>
-      <SayfaBaslik
-        baslik="Olaylar ve alarmlar"
-        aciklama="Düğümlerin bildirdiği olaylar (açılış, saat, düzey, alarm) ve sunucunun tespit ettikleri. Kayıtlar silinmez."
-      />
-      <div className="flex flex-wrap items-center gap-3">
-        <Secici deger={tur} secenekler={TURLER} degis={setTur} />
-        <Secici deger={dugum} secenekler={dugumler} degis={setDugum} />
-        <span className="text-xs text-muted-foreground">{olaylar ? `${olaylar.length} kayıt` : ""}</span>
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card px-6 py-5">
+        <div>
+          <div className="flex flex-wrap items-center gap-3">
+            {aktif ? (
+              <Hap className="bg-zemin-orta text-metin-orta">{aktif} aktif alarm</Hap>
+            ) : (
+              <Hap className="bg-zemin-normal text-metin-normal">Aktif alarm yok</Hap>
+            )}
+            <span className="etiket-mono text-muted-foreground">
+              Son alarm: {sonAlarm ? `${new Date(sonAlarm).toLocaleDateString("tr-TR")} ${saat(sonAlarm)}` : "kayıt yok"}
+            </span>
+          </div>
+          <p className="mt-2 text-[13px] text-muted-foreground">
+            Düğümlerin bildirdiği olaylar ve sunucunun tespit ettikleri kalıcı olarak kaydedilir, silinmez.
+          </p>
+        </div>
+        <span className="etiket-mono sayi text-foreground">{gorunen ? `${gorunen.length} kayıt` : ""}</span>
+      </section>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Secici etiket="Olay türü" mono={false} deger={tur} secenekler={TURLER} degis={setTur} />
+        <Secici etiket="Düğüm" deger={dugum} secenekler={dugumler} degis={setDugum} />
+        <div className="ml-auto">
+          <Secici etiket="Zaman aralığı" deger={saatAralik} secenekler={ARALIK} degis={setSaatAralik} />
+        </div>
       </div>
-      <Card className="py-0">
-        <CardContent className="px-0">
-          {!olaylar ? (
-            <div className="p-6 text-sm text-muted-foreground">Yükleniyor…</div>
-          ) : olaylar.length === 0 ? (
-            <div className="p-6">
-              <Bos>Bu filtreye uyan olay yok</Bos>
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-40 pl-4">Zaman</TableHead>
-                  <TableHead className="w-20">Düğüm</TableHead>
-                  <TableHead className="w-40">Olay</TableHead>
-                  <TableHead>Ayrıntı</TableHead>
-                  <TableHead className="w-28 pr-4 text-right">Kaynak</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {olaylar.map((o, i) => {
-                  const { metin, duzey } = olayAciklama(o)
-                  return (
-                    <TableRow key={(o.id ?? "c") + "-" + i} className={o.tur === "alarm" ? "bg-duzey-orta/5" : ""}>
-                      <TableCell className="sayi pl-4 font-mono text-xs" title={tarih(o.alis)}>
-                        {new Date(o.alis).toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit" })} {saat(o.alis)}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs">{o.tur === "alarm" ? alarmDugumu(o) : (o.dugum ?? "—")}</TableCell>
-                      <TableCell>
-                        <span className="flex items-center gap-2 text-sm">
-                          {OLAY_AD[o.tur] ?? o.tur}
-                          {duzey && <DuzeyRozeti duzey={duzey} kucuk />}
-                        </span>
-                      </TableCell>
-                      <TableCell className="max-w-md truncate text-xs text-muted-foreground" title={metin}>
-                        {metin}
-                      </TableCell>
-                      <TableCell className="pr-4 text-right font-mono text-xs text-muted-foreground">{o.kaynak ?? ""}</TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+
+      <section className="overflow-hidden rounded-xl border bg-card">
+        {!gorunen ? (
+          <div className="p-6 text-sm text-muted-foreground">Yükleniyor…</div>
+        ) : gorunen.length === 0 ? (
+          <div className="p-6">
+            <Bos>Bu süzgece uyan olay yok</Bos>
+          </div>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="w-44 pl-6">Zaman</TableHead>
+                <TableHead className="w-20">Düğüm</TableHead>
+                <TableHead className="w-48">Olay / seviye</TableHead>
+                <TableHead>Ayrıntı</TableHead>
+                <TableHead className="w-28 pr-6 text-right">Kaynak</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {gorunen.map((o, i) => {
+                const { metin } = olayAciklama(o)
+                return (
+                  <TableRow key={(o.id ?? "c") + "-" + i}>
+                    <TableCell className="etiket-mono sayi pl-6 text-foreground" title={tarih(o.alis)}>
+                      {new Date(o.alis).toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit" })} {saat(o.alis)}
+                    </TableCell>
+                    <TableCell className="etiket-mono font-semibold">{o.tur === "alarm" ? alarmDugumu(o) : (o.dugum ?? "—")}</TableCell>
+                    <TableCell>
+                      <OlayHapi o={o} />
+                    </TableCell>
+                    <TableCell className={cn("max-w-md truncate text-[13px]", o.tur === "alarm" && "font-medium")} title={metin}>
+                      {metin}
+                    </TableCell>
+                    <TableCell className="etiket-mono pr-6 text-right text-muted-foreground">{o.kaynak ?? ""}</TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
+        )}
+      </section>
     </>
   )
 }

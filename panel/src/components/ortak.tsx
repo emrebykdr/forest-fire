@@ -4,54 +4,62 @@ import { DUZEY_AD, BAYRAK_ACIKLAMA } from "@/lib/bicim"
 import type { Duzey } from "@/lib/veri"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
-const DUZEY_RENK: Record<Duzey, string> = {
-  NORMAL: "text-duzey-normal bg-duzey-normal/10 ring-duzey-normal/25",
-  DUSUK: "text-duzey-dusuk bg-duzey-dusuk/12 ring-duzey-dusuk/30",
-  ORTA: "text-duzey-orta bg-duzey-orta/15 ring-duzey-orta/40",
-  YUKSEK: "text-duzey-yuksek bg-duzey-yuksek/15 ring-duzey-yuksek/45",
+export const DUZEY_ROZET: Record<Duzey, string> = {
+  NORMAL: "bg-zemin-normal text-metin-normal",
+  DUSUK: "bg-zemin-dusuk text-metin-dusuk",
+  ORTA: "bg-zemin-orta text-metin-orta",
+  YUKSEK: "bg-zemin-yuksek text-metin-yuksek",
+}
+export const DUZEY_METIN: Record<Duzey, string> = {
+  NORMAL: "text-primary",
+  DUSUK: "text-metin-dusuk",
+  ORTA: "text-metin-orta",
+  YUKSEK: "text-metin-yuksek",
+}
+export const DUZEY_NOKTA: Record<Duzey, string> = {
+  NORMAL: "bg-duzey-normal",
+  DUSUK: "bg-duzey-dusuk",
+  ORTA: "bg-duzey-orta",
+  YUKSEK: "bg-duzey-yuksek",
 }
 
-export function DuzeyRozeti({ duzey, kucuk }: { duzey: Duzey; kucuk?: boolean }) {
+/** Hap rozet: mono, tam yuvarlak, durum zemini. */
+export function Hap({ children, className, nokta }: { children: ReactNode; className?: string; nokta?: string }) {
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-md font-medium ring-1 ring-inset",
-        kucuk ? "px-1.5 py-0.5 text-xs" : "px-2 py-1 text-xs",
-        DUZEY_RENK[duzey] ?? DUZEY_RENK.NORMAL,
-      )}
-    >
-      <span className={cn("size-1.5 rounded-full bg-current", duzey !== "NORMAL" && "nabiz")} />
-      {DUZEY_AD[duzey] ?? duzey}
+    <span className={cn("etiket-mono inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 whitespace-nowrap", className)}>
+      {nokta && <span className={cn("size-1.5 rounded-full", nokta)} aria-hidden />}
+      {children}
     </span>
+  )
+}
+
+export function DuzeyRozeti({ duzey, onEk, nokta }: { duzey: Duzey; kucuk?: boolean; onEk?: string; nokta?: boolean }) {
+  const d: Duzey = DUZEY_ROZET[duzey] ? duzey : "NORMAL"
+  return (
+    <Hap className={DUZEY_ROZET[d]} nokta={nokta ? DUZEY_NOKTA[d] : undefined}>
+      {onEk && <>{onEk} · </>}
+      {DUZEY_AD[d]}
+    </Hap>
   )
 }
 
 export function BaglantiNoktasi({ acik, etiket }: { acik: boolean; etiket?: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-      <span
-        className={cn("size-2 rounded-full", acik ? "bg-duzey-normal" : "bg-muted-foreground/40")}
-        aria-hidden
-      />
+    <span className="etiket-mono inline-flex items-center gap-1.5 text-muted-foreground">
+      <span className={cn("size-2 rounded-full", acik ? "bg-duzey-normal" : "bg-cizgi/50")} aria-hidden />
       {etiket}
     </span>
   )
 }
 
 export function KaliteRozeti({ kalite }: { kalite: string }) {
-  if (kalite === "IYI")
-    return <span className="text-xs font-medium text-muted-foreground">Veri iyi</span>
-  const liste = kalite.split(",")
+  if (kalite === "IYI") return <span>İyi</span>
   return (
-    <span className="flex flex-wrap gap-1">
-      {liste.map((b) => (
+    <span className="inline-flex flex-wrap gap-x-1">
+      {kalite.split(",").map((b, i) => (
         <Tooltip key={b}>
-          <TooltipTrigger
-            render={
-              <span className="cursor-help rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground" />
-            }
-          >
-            {BAYRAK_ACIKLAMA[b]?.[0] ?? b}
+          <TooltipTrigger render={<span className="cursor-help underline decoration-dotted underline-offset-2" />}>
+            {(i ? ", " : "") + (BAYRAK_ACIKLAMA[b]?.[0] ?? b)}
           </TooltipTrigger>
           <TooltipContent>{BAYRAK_ACIKLAMA[b]?.[1] ?? b}</TooltipContent>
         </Tooltip>
@@ -62,9 +70,9 @@ export function KaliteRozeti({ kalite }: { kalite: string }) {
 
 export function SayfaBaslik({ baslik, aciklama, sag }: { baslik: string; aciklama?: string; sag?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="baslik-serif text-3xl font-medium">{baslik}</h1>
+        <h2 className="baslik text-[28px] leading-[34px] tracking-[-0.02em]">{baslik}</h2>
         {aciklama && <p className="mt-1 text-sm text-muted-foreground">{aciklama}</p>}
       </div>
       {sag}
@@ -74,23 +82,28 @@ export function SayfaBaslik({ baslik, aciklama, sag }: { baslik: string; aciklam
 
 export function Bos({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-32 items-center justify-center rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+    <div className="flex min-h-32 items-center justify-center rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
       {children}
     </div>
   )
 }
 
+/** Segmentli kontrol: beyaz zemin, ince cerceve, secili oge acik yesil kap. */
 export function Secici<T extends string | number>({
   deger,
   secenekler,
   degis,
+  mono = true,
+  etiket,
 }: {
   deger: T
   secenekler: [T, string][]
   degis: (v: T) => void
+  mono?: boolean
+  etiket?: string
 }) {
   return (
-    <div className="inline-flex rounded-lg bg-muted p-0.5" role="radiogroup">
+    <div className="inline-flex gap-0.5 rounded-lg border bg-card p-1" role="radiogroup" aria-label={etiket}>
       {secenekler.map(([v, ad]) => (
         <button
           key={String(v)}
@@ -98,8 +111,11 @@ export function Secici<T extends string | number>({
           aria-checked={v === deger}
           onClick={() => degis(v)}
           className={cn(
-            "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-            v === deger ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+            "min-h-7 rounded-md px-2.5 transition-colors duration-[120ms] ease-out",
+            mono ? "etiket-mono" : "text-[13px] font-medium",
+            v === deger
+              ? "bg-birincil-zemin text-birincil-zemin-metin"
+              : "text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
         >
           {ad}
@@ -108,3 +124,6 @@ export function Secici<T extends string | number>({
     </div>
   )
 }
+
+/** Kart icindeki tablolarin baslik satiri. */
+export const TABLO_BASLIK = "etiket-mono h-10 bg-muted/70 font-medium text-muted-foreground uppercase"

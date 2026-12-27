@@ -1,15 +1,120 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
-@import "@fontsource-variable/geist-mono";
-@import "@fontsource-variable/fraunces";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/inter-tight";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+@import "@fontsource/ibm-plex-mono/600.css";
 
 @custom-variant dark (&:is(.dark *));
 
+/* Tasarim sistemi: "Orman Yangini Izleme — Minimalist Telemetri Sistemi" (stitch).
+   Isik modu varsayilan; ince cerceveler, golgesiz, tek vurgu yesili. */
+
+:root {
+    --background: #f4f6f3;
+    --foreground: #18231f;
+    --card: #ffffff;
+    --card-foreground: #18231f;
+    --popover: #ffffff;
+    --popover-foreground: #18231f;
+    --primary: #168653;
+    --primary-foreground: #ffffff;
+    --birincil-zemin: #e8f5ee;
+    --birincil-zemin-metin: #0f5e39;
+    --secondary: #edf1ec;
+    --secondary-foreground: #18231f;
+    --muted: #edf1ec;
+    --muted-foreground: #53605a;
+    --accent: #edf1ec;
+    --accent-foreground: #18231f;
+    --destructive: #dc4545;
+    --border: #e5eae5;
+    --input: #e5eae5;
+    --ring: #168653;
+    --cizgi: #77827b;
+    --chart-1: #168653;
+    --chart-2: #77827b;
+    --chart-3: #ed943d;
+    --chart-4: #53605a;
+    --chart-5: #168653;
+    --radius: 0.75rem;
+    --sidebar: #ffffff;
+    --sidebar-foreground: #18231f;
+    --sidebar-primary: #168653;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #e8f5ee;
+    --sidebar-accent-foreground: #0f5e39;
+    --sidebar-border: #e5eae5;
+    --sidebar-ring: #168653;
+
+    /* durum renkleri: nokta, cizgi, harita */
+    --duzey-normal: #22a06b;
+    --duzey-dusuk: #e6b94f;
+    --duzey-orta: #ed943d;
+    --duzey-yuksek: #dc4545;
+    /* durum metinleri ve rozet zeminleri: acik yuzeyde okunur kontrast */
+    --metin-normal: #0f5e39;
+    --metin-dusuk: #7a5a06;
+    --metin-orta: #8a4b08;
+    --metin-yuksek: #8c1d1d;
+    --zemin-normal: #e6f6ee;
+    --zemin-dusuk: #fdf4dc;
+    --zemin-orta: #fef3e2;
+    --zemin-yuksek: #fdecec;
+    --saha-zemin: #f8faf7;
+}
+
+.dark {
+    --background: #0f1512;
+    --foreground: #e7ede9;
+    --card: #161f1b;
+    --card-foreground: #e7ede9;
+    --popover: #1c2722;
+    --popover-foreground: #e7ede9;
+    --primary: #22a06b;
+    --primary-foreground: #082015;
+    --birincil-zemin: #163829;
+    --birincil-zemin-metin: #7ee2b4;
+    --secondary: #1c2722;
+    --secondary-foreground: #e7ede9;
+    --muted: #1c2722;
+    --muted-foreground: #9ba8a1;
+    --accent: #23302a;
+    --accent-foreground: #e7ede9;
+    --border: #26342d;
+    --input: #26342d;
+    --ring: #22a06b;
+    --cizgi: #586760;
+    --chart-1: #22a06b;
+    --chart-2: #9ba8a1;
+    --chart-3: #ed943d;
+    --chart-4: #9ba8a1;
+    --chart-5: #22a06b;
+    --sidebar: #161f1b;
+    --sidebar-foreground: #e7ede9;
+    --sidebar-primary: #22a06b;
+    --sidebar-primary-foreground: #082015;
+    --sidebar-accent: #163829;
+    --sidebar-accent-foreground: #7ee2b4;
+    --sidebar-border: #26342d;
+    --sidebar-ring: #22a06b;
+    --metin-normal: #7ee2b4;
+    --metin-dusuk: #f0d28a;
+    --metin-orta: #f6b67a;
+    --metin-yuksek: #f19a9a;
+    --zemin-normal: #163829;
+    --zemin-dusuk: #3a3216;
+    --zemin-orta: #3d2a16;
+    --zemin-yuksek: #3d1c1c;
+    --saha-zemin: #131b17;
+}
+
 @theme inline {
-    --font-heading: 'Fraunces Variable', Georgia, serif;
-    --font-sans: 'Geist Variable', sans-serif;
+    --font-heading: 'Inter Tight Variable', 'Inter Variable', sans-serif;
+    --font-sans: 'Inter Variable', system-ui, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -35,143 +140,69 @@
     --color-secondary: var(--secondary);
     --color-primary-foreground: var(--primary-foreground);
     --color-primary: var(--primary);
+    --color-birincil-zemin: var(--birincil-zemin);
+    --color-birincil-zemin-metin: var(--birincil-zemin-metin);
     --color-popover-foreground: var(--popover-foreground);
     --color-popover: var(--popover);
     --color-card-foreground: var(--card-foreground);
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
-}
-
-:root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
-}
-
-.dark {
-    --background: oklch(0.155 0.008 250);
-    --foreground: oklch(0.96 0.004 250);
-    --card: oklch(0.195 0.01 250);
-    --card-foreground: oklch(0.96 0.004 250);
-    --popover: oklch(0.21 0.01 250);
-    --popover-foreground: oklch(0.96 0.004 250);
-    --primary: oklch(0.93 0.004 250);
-    --primary-foreground: oklch(0.2 0.01 250);
-    --secondary: oklch(0.25 0.01 250);
-    --secondary-foreground: oklch(0.96 0.004 250);
-    --muted: oklch(0.25 0.01 250);
-    --muted-foreground: oklch(0.68 0.012 250);
-    --accent: oklch(0.26 0.012 250);
-    --accent-foreground: oklch(0.96 0.004 250);
-    --destructive: oklch(0.66 0.2 25);
-    --border: oklch(1 0 0 / 8%);
-    --input: oklch(1 0 0 / 12%);
-    --ring: oklch(0.6 0.012 250);
-    --chart-1: oklch(0.78 0.11 205);
-    --chart-2: oklch(0.74 0.13 300);
-    --chart-3: oklch(0.8 0.08 245);
-    --chart-4: oklch(0.76 0.12 345);
-    --chart-5: oklch(0.7 0.02 250);
-    --sidebar: oklch(0.175 0.009 250);
-    --sidebar-foreground: oklch(0.9 0.006 250);
-    --sidebar-primary: oklch(0.78 0.11 205);
-    --sidebar-primary-foreground: oklch(0.18 0.01 250);
-    --sidebar-accent: oklch(0.24 0.012 250);
-    --sidebar-accent-foreground: oklch(0.96 0.004 250);
-    --sidebar-border: oklch(1 0 0 / 7%);
-    --sidebar-ring: oklch(0.6 0.012 250);
-}
-
-:root {
-    --duzey-normal: oklch(0.74 0.12 160);
-    --duzey-dusuk: oklch(0.83 0.14 88);
-    --duzey-orta: oklch(0.74 0.17 52);
-    --duzey-yuksek: oklch(0.65 0.22 25);
-    --kor: oklch(0.74 0.16 55);
-    --egri-cikis: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@theme inline {
-    --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+    --color-cizgi: var(--cizgi);
+    --color-saha-zemin: var(--saha-zemin);
     --color-duzey-normal: var(--duzey-normal);
     --color-duzey-dusuk: var(--duzey-dusuk);
     --color-duzey-orta: var(--duzey-orta);
     --color-duzey-yuksek: var(--duzey-yuksek);
-    --color-kor: var(--kor);
+    --color-metin-normal: var(--metin-normal);
+    --color-metin-dusuk: var(--metin-dusuk);
+    --color-metin-orta: var(--metin-orta);
+    --color-metin-yuksek: var(--metin-yuksek);
+    --color-zemin-normal: var(--zemin-normal);
+    --color-zemin-dusuk: var(--zemin-dusuk);
+    --color-zemin-orta: var(--zemin-orta);
+    --color-zemin-yuksek: var(--zemin-yuksek);
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-xl: 12px;
+    --radius-2xl: 16px;
+    --radius-3xl: 16px;
+    --radius-4xl: 16px;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    }
+  }
   :focus-visible {
-    outline: 2px solid var(--kor);
+    outline: 2px solid var(--primary);
     outline-offset: 2px;
     border-radius: 6px;
-    }
+  }
   ::selection {
-    background: oklch(0.74 0.16 55 / 0.35);
-    }
+    background: color-mix(in srgb, var(--primary) 22%, transparent);
+  }
   p {
     text-wrap: pretty;
-    }
+  }
   body {
-    @apply bg-background text-foreground;
-    }
+    @apply bg-background text-foreground antialiased;
+  }
   html {
     @apply font-sans;
-    }
+  }
 }
+
 @layer base {
   .sayi { font-variant-numeric: tabular-nums; }
 }
-@keyframes nabiz { 0%,100% { opacity: 1 } 50% { opacity: .35 } }
-.nabiz { animation: nabiz 1.6s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .nabiz { animation: none; } }
 
-/* zemin: hafif dokulu koyu yuzey, dar palet + tek vurgu (kor) */
-body {
-  background:
-    radial-gradient(1200px 500px at 70% -10%, oklch(0.74 0.16 55 / 0.06), transparent 60%),
-    radial-gradient(900px 600px at -10% 110%, oklch(0.78 0.11 205 / 0.05), transparent 60%),
-    var(--background);
-  background-attachment: fixed;
+/* tipografi rolleri */
+.baslik { font-family: var(--font-heading); font-weight: 600; letter-spacing: -0.015em; }
+.etiket-mono { font-family: var(--font-mono); font-size: 12px; font-weight: 500; letter-spacing: 0.04em; }
+.olcu { font-family: var(--font-mono); font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
 }
-.baslik-serif { font-family: var(--font-heading); font-optical-sizing: auto; letter-spacing: -0.02em; }

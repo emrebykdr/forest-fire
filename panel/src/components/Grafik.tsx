@@ -39,7 +39,7 @@ export function Grafik({
   return (
     <ChartContainer config={config} className="w-full" style={{ height: yukseklik }}>
       <LineChart data={veri} margin={{ top: 6, right: 8, bottom: 0, left: 0 }} accessibilityLayer={false}>
-        <CartesianGrid vertical={false} strokeOpacity={0.5} />
+        <CartesianGrid vertical={false} strokeDasharray="3 4" stroke="var(--border)" />
         <XAxis
           dataKey="t"
           type="number"
@@ -48,18 +48,21 @@ export function Grafik({
           tickFormatter={(v) => saatDk(v)}
           tickLine={false}
           axisLine={false}
-          fontSize={12}
+          fontSize={11}
+          fontFamily="IBM Plex Mono, monospace"
+          tickMargin={8}
         />
         <YAxis
-          width={44}
+          width={48}
           tickLine={false}
           axisLine={false}
-          fontSize={12}
+          fontSize={11}
+          fontFamily="IBM Plex Mono, monospace"
           domain={["auto", "auto"]}
           tickFormatter={(v) => sayi(v, ondalik)}
         />
         {bolgeler.map((b, i) => (
-          <ReferenceArea key={i} x1={b.bas} x2={b.bit} fill={b.renk} fillOpacity={0.12} strokeOpacity={0} ifOverflow="hidden" />
+          <ReferenceArea key={i} x1={b.bas} x2={b.bit} fill={b.renk} fillOpacity={0.16} strokeOpacity={0} ifOverflow="hidden" />
         ))}
         <ChartTooltip
           cursor={{ strokeOpacity: 0.3 }}
@@ -83,7 +86,7 @@ export function Grafik({
             dataKey={s.anahtar}
             type="monotone"
             stroke={`var(--color-${s.anahtar})`}
-            strokeWidth={1.75}
+            strokeWidth={1.6}
             dot={false}
             connectNulls={bosluklariBirlestir}
             isAnimationActive={false}

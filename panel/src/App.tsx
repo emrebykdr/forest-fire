@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react"
 import { MotionConfig, motion } from "motion/react"
-import { Activity, Camera, Gauge, ListTree, Radio, ShieldCheck } from "lucide-react"
+import { AlertTriangle, BellRing, LayoutDashboard, Moon, Radio, ShieldCheck, Sun, Trees, Video } from "lucide-react"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { CanliBaglam, sistemOzeti, useCanliKaynak, useSimdi } from "@/lib/veri"
 import { cn } from "@/lib/utils"
@@ -14,11 +14,11 @@ const VeriKalitesi = lazy(() => import("@/sayfalar/VeriKalitesi"))
 const Kamera = lazy(() => import("@/sayfalar/Kamera"))
 
 const SAYFALAR = [
-  { yol: "genel", ad: "Genel bakış", ikon: Gauge },
-  { yol: "dugum", ad: "Düğümler", ikon: Radio },
-  { yol: "olaylar", ad: "Olaylar ve alarmlar", ikon: ListTree },
-  { yol: "kalite", ad: "Veri kalitesi", ikon: ShieldCheck },
-  { yol: "kamera", ad: "Kamera", ikon: Camera },
+  { yol: "genel", ad: "Genel bakış", ikon: LayoutDashboard, alt: "Wi-Fi komşu doğrulama ağı" },
+  { yol: "dugum", ad: "Düğümler", ikon: Radio, alt: "Sensör ölçümleri ve geçmiş" },
+  { yol: "olaylar", ad: "Olaylar ve alarmlar", ikon: BellRing, alt: "Kalıcı olay kaydı" },
+  { yol: "kalite", ad: "Veri kalitesi", ikon: ShieldCheck, alt: "Ham ve işlenmiş veri ayrımı" },
+  { yol: "kamera", ad: "Kamera", ikon: Video, alt: "ESP32-CAM görsel doğrulama" },
 ] as const
 
 type Yol = (typeof SAYFALAR)[number]["yol"]
@@ -36,22 +36,37 @@ function useHash(): [Yol, string | null, (y: string) => void] {
   return [gecerli, arg ?? null, (y) => (location.hash = "/" + y)]
 }
 
+/** Isik modu varsayilan; secim tarayicida saklanir. */
+function useTema(): [boolean, () => void] {
+  const [koyu, setKoyu] = useState(() => document.documentElement.classList.contains("dark"))
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", koyu)
+    localStorage.setItem("tema", koyu ? "koyu" : "acik")
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", koyu ? "#0f1512" : "#f4f6f3")
+  }, [koyu])
+  return [koyu, () => setKoyu((k) => !k)]
+}
+
 function Saat({ fark }: { fark: number }) {
   const [t, setT] = useState(Date.now())
   useEffect(() => {
     const z = setInterval(() => setT(Date.now()), 1000)
     return () => clearInterval(z)
   }, [])
-  return <span className="sayi hidden font-mono text-xs text-muted-foreground sm:inline">{saat(t + fark)}</span>
+  return <span className="sayi">{saat(t + fark)}</span>
 }
 
 export default function App() {
   const canli = useCanliKaynak()
   const [yol, arg, git] = useHash()
+  const [koyu, temaDegis] = useTema()
   const { durum, bagli } = canli
   const simdi = useSimdi()
   const oz = durum ? sistemOzeti(durum, canli.saatFarki, simdi) : null
   const alarm = (oz?.alarm ?? 0) > 0
+  const sayfa = SAYFALAR.find((s) => s.yol === yol)!
+  const kaynaklar = durum ? Object.entries(durum.kaynaklar) : []
+  const kaynakAcik = kaynaklar.some(([, k]) => k.durum === "BAGLI" || k.durum === "DINLIYOR")
 
   return (
     <CanliBaglam.Provider value={canli}>
@@ -62,118 +77,143 @@ export default function App() {
             e.preventDefault()
             document.getElementById("icerik")?.focus()
           }}
-          className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+          className="sr-only z-50 rounded-md bg-card px-3 py-2 text-sm focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
         >
           İçeriğe geç
         </a>
         <div className="flex min-h-svh">
-          <aside className="sticky top-0 hidden h-svh w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex">
-            <div className="flex items-center gap-2.5 px-5 pt-5 pb-6">
-              <img src="/favicon.svg" alt="" className="size-7" />
+          <aside className="sticky top-0 hidden h-svh w-56 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex">
+            <div className="flex items-center gap-3 px-5 pt-5 pb-7">
+              <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                <Trees className="size-5" aria-hidden />
+              </span>
               <div className="leading-tight">
-                <div className="text-sm font-semibold">Orman Yangını</div>
-                <div className="text-xs text-muted-foreground">Erken tespit ağı</div>
+                <div className="baslik text-base">Orman Yangını</div>
+                <div className="text-[13px] text-muted-foreground">Erken tespit ağı</div>
               </div>
             </div>
-            <nav className="flex flex-col gap-0.5 px-3" aria-label="Sayfalar">
+            <nav className="flex flex-col gap-1 px-4" aria-label="Sayfalar">
               {SAYFALAR.map((s) => (
                 <a
                   key={s.yol}
                   href={"#/" + s.yol}
                   aria-current={yol === s.yol ? "page" : undefined}
                   className={cn(
-                    "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors",
+                    "flex min-h-9 items-center gap-2.5 rounded-lg border px-2.5 text-[13px] font-medium transition-colors duration-[120ms]",
                     yol === s.yol
-                      ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                      : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+                      ? "border-primary/15 bg-sidebar-accent text-sidebar-accent-foreground"
+                      : "border-transparent text-sidebar-foreground/75 hover:bg-muted hover:text-sidebar-foreground",
                   )}
                 >
-                  <s.ikon className="size-4" />
+                  <s.ikon className="size-4" aria-hidden />
                   {s.ad}
                 </a>
               ))}
             </nav>
-            <div className="mt-auto space-y-2 border-t border-sidebar-border px-5 py-4 text-xs text-muted-foreground">
-              <div className="font-medium text-sidebar-foreground/80">Veri kaynakları</div>
-              {durum && Object.keys(durum.kaynaklar).length === 0 && <div>Kaynak yok</div>}
-              {durum &&
-                Object.entries(durum.kaynaklar).map(([ad, k]) => (
-                  <div key={ad} className="flex items-center justify-between gap-2" title={k.ayrinti}>
-                    <span className="truncate font-mono">{ad}</span>
-                    <span
-                      className={cn(
-                        k.durum === "BAGLI" || k.durum === "DINLIYOR" ? "text-duzey-normal" : "text-duzey-orta",
-                      )}
-                    >
-                      {k.durum === "BAGLI" ? "bağlı" : k.durum === "DINLIYOR" ? "dinliyor" : k.durum.toLowerCase()}
-                    </span>
-                  </div>
-                ))}
+            <div className="mt-auto space-y-3 border-t border-sidebar-border px-4 py-4 text-[13px]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">Sistem durumu</span>
+                <span className={cn("etiket-mono inline-flex items-center gap-1.5", bagli ? "text-primary" : "text-metin-yuksek")}>
+                  <span className={cn("size-1.5 rounded-full", bagli ? "bg-duzey-normal" : "bg-duzey-yuksek")} />
+                  {bagli ? "Çevrimiçi" : "Bağlantı yok"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">Veri kaynağı</span>
+                <span
+                  className="etiket-mono rounded-md border bg-muted px-2 py-0.5"
+                  title={durum?.demo ? "Kart bağlı değil, sunucu yapay veri üretiyor" : kaynaklar.map(([a, k]) => `${a}: ${k.ayrinti}`).join("\n")}
+                >
+                  {!durum ? "—" : durum.demo ? "Demo" : kaynakAcik ? "Gerçek" : "Kaynak yok"}
+                </span>
+              </div>
+              <button
+                onClick={temaDegis}
+                className="flex min-h-8 w-full items-center justify-center gap-2 rounded-lg border bg-card text-[13px] text-muted-foreground transition-colors duration-[120ms] hover:bg-muted hover:text-foreground"
+              >
+                {koyu ? <Sun className="size-3.5" aria-hidden /> : <Moon className="size-3.5" aria-hidden />}
+                {koyu ? "Açık tema" : "Koyu tema"}
+              </button>
             </div>
           </aside>
 
           <div className="flex min-w-0 flex-1 flex-col">
             <header
               className={cn(
-                "sticky top-0 z-10 flex h-12 items-center gap-3 border-b px-4 backdrop-blur md:px-6",
-                alarm ? "border-duzey-orta/40 bg-duzey-orta/10" : "bg-background/80",
+                "sticky top-0 z-30 flex h-16 items-center gap-4 border-b px-4 md:px-6",
+                alarm ? "border-duzey-orta/40 bg-zemin-orta" : "bg-card",
               )}
             >
-              <nav className="flex shrink-0 gap-0.5 md:hidden" aria-label="Sayfalar">
-                {SAYFALAR.map((s) => (
-                  <a
-                    key={s.yol}
-                    href={"#/" + s.yol}
-                    aria-label={s.ad}
-                    aria-current={yol === s.yol ? "page" : undefined}
-                    className={cn("rounded-md p-2 transition-colors", yol === s.yol ? "bg-accent" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground")}
-                  >
-                    <s.ikon className="size-4" />
-                  </a>
-                ))}
-              </nav>
+              <h1 className="baslik shrink-0 text-xl tracking-[-0.01em]">{sayfa.ad}</h1>
+              <span className="hidden h-5 border-l md:block" aria-hidden />
               {alarm ? (
-                <div className="flex items-center gap-2 text-sm font-medium text-duzey-orta">
-                  <Activity className="nabiz size-4" />
+                <span className="etiket-mono inline-flex items-center gap-1.5 text-metin-orta uppercase">
+                  <AlertTriangle className="size-4" aria-hidden />
                   {oz!.alarm} düğümde alarm
-                </div>
+                </span>
               ) : (
-                <div className="hidden text-sm text-muted-foreground sm:block">
+                <span className="etiket-mono hidden text-foreground uppercase sm:inline">
                   {durum ? `${oz!.cevrimici}/${durum.dugumler.length} düğüm çevrimiçi` : "Bağlanıyor…"}
-                </div>
+                </span>
               )}
-              <div className="ml-auto flex items-center gap-3 sm:gap-4">
+              <span className="hidden text-[13px] text-muted-foreground lg:inline">· {sayfa.alt}</span>
+              <div className="ml-auto flex items-center gap-3">
                 {durum?.demo && (
-                  <span className="rounded bg-duzey-dusuk/15 px-2 py-0.5 text-xs font-semibold tracking-wide whitespace-nowrap text-duzey-dusuk" title="Kart bağlı değil, yapay veri gösteriliyor">
-                    DEMO<span className="hidden sm:inline"> VERİSİ</span>
+                  <span
+                    className="etiket-mono rounded-full bg-muted px-2.5 py-1 whitespace-nowrap text-muted-foreground uppercase"
+                    title="Kart bağlı değil, yapay veri gösteriliyor"
+                  >
+                    Demo<span className="hidden sm:inline"> verisi</span>
                   </span>
                 )}
-                <span className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:inline-flex">
-                  <span className={cn("size-2 rounded-full", bagli ? "bg-duzey-normal" : "bg-duzey-yuksek")} />
-                  {bagli ? "Canlı" : "Bağlantı yok"}
+                <span className="etiket-mono hidden items-center gap-1.5 text-foreground sm:inline-flex">
+                  <span className={cn("size-2 rounded-full", bagli ? "bg-duzey-normal" : "bg-duzey-yuksek")} aria-hidden />
+                  {bagli ? "Canlı" : "Bağlantı yok"} <Saat fark={canli.saatFarki} />
                 </span>
-                <Saat fark={canli.saatFarki} />
+                <button
+                  onClick={temaDegis}
+                  aria-label={koyu ? "Açık temaya geç" : "Koyu temaya geç"}
+                  className="flex size-9 items-center justify-center rounded-lg border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:hidden"
+                >
+                  {koyu ? <Sun className="size-4" /> : <Moon className="size-4" />}
+                </button>
               </div>
             </header>
+            <nav className="flex gap-1 overflow-x-auto border-b bg-card px-3 py-2 md:hidden" aria-label="Sayfalar">
+              {SAYFALAR.map((s) => (
+                <a
+                  key={s.yol}
+                  href={"#/" + s.yol}
+                  aria-current={yol === s.yol ? "page" : undefined}
+                  className={cn(
+                    "flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium",
+                    yol === s.yol ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  <s.ikon className="size-4" aria-hidden />
+                  {s.ad}
+                </a>
+              ))}
+            </nav>
 
             <MotionConfig reducedMotion="user">
-            <motion.main
-              key={yol}
-              id="icerik"
-              tabIndex={-1}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-              className="mx-auto w-full max-w-7xl flex-1 space-y-6 p-4 outline-none md:p-6"
-            >
-              <Suspense fallback={null}>
-              {yol === "genel" && <GenelBakis git={git} />}
-              {yol === "dugum" && <DugumSayfasi secili={arg} git={git} />}
-              {yol === "olaylar" && <Olaylar />}
-              {yol === "kalite" && <VeriKalitesi />}
-              {yol === "kamera" && <Kamera />}
-              </Suspense>
-            </motion.main>
+              <motion.main
+                key={yol}
+                id="icerik"
+                tabIndex={-1}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
+                className="mx-auto w-full max-w-[1280px] flex-1 space-y-6 p-4 outline-none md:p-6"
+              >
+                <Suspense fallback={null}>
+                  {yol === "genel" && <GenelBakis git={git} />}
+                  {yol === "dugum" && <DugumSayfasi secili={arg} git={git} />}
+                  {yol === "olaylar" && <Olaylar />}
+                  {yol === "kalite" && <VeriKalitesi />}
+                  {yol === "kamera" && <Kamera />}
+                </Suspense>
+              </motion.main>
             </MotionConfig>
           </div>
         </div>
