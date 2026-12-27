@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; background: #fff; font-family: Arial, Helvetica, sans-serif; color: #111; }
+  .sekil { width: 1000px; padding: 24px; box-sizing: border-box; background: #fff; }
+  .katman { border: 1.5px solid #333; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; }
+  .katman h3 { margin: 0 0 8px; font-size: 15px; letter-spacing: .02em; }
+  .satir { display: flex; gap: 12px; align-items: stretch; }
+  .kutu { flex: 1; border: 1px solid #777; border-radius: 6px; padding: 8px 10px; font-size: 13px; line-height: 1.35; background: #f6f6f6; }
+  .kutu b { display: block; font-size: 14px; margin-bottom: 3px; }
+  .ok { text-align: center; font-size: 13px; color: #333; margin: -6px 0 8px; }
+  .ok span { display: inline-block; padding: 2px 10px; border-left: 2px solid #333; }
+  .vurgu { background: #fff3e6; border-color: #c46a1c; }
+  /* akis */
+  .akis { display: grid; grid-template-columns: 1fr; gap: 8px; justify-items: center; }
+  .adim { border: 1.5px solid #333; border-radius: 6px; padding: 8px 14px; font-size: 14px; text-align: center; background: #f6f6f6; width: 560px; }
+  .karar { border: 1.5px solid #333; padding: 10px 14px; font-size: 14px; text-align: center; background: #fff; width: 560px; border-radius: 22px; }
+  .dallar { display: flex; gap: 10px; width: 960px; }
+  .dal { flex: 1; border: 1.5px solid #333; border-radius: 6px; padding: 8px; font-size: 13px; text-align: center; }
+  .dal b { display: block; font-size: 14px; margin-bottom: 4px; }
+  .asagi { font-size: 18px; line-height: 1; }
+  .normal { background: #e9f6ef; } .dusuk { background: #fff8db; } .orta { background: #ffeedd; } .yuksek { background: #fde3e1; }
+  /* devre */
+  svg text { font-family: Arial, Helvetica, sans-serif; }
+</style>
+</head>
+<body>
+
+<!-- Sekil 1: blok diyagram -->
+<div class="sekil" id="blok">
+  <div class="katman">
+    <h3>1. Algılama katmanı (sensör düğümleri)</h3>
+    <div class="satir">
+      <div class="kutu"><b>Düğüm N1 (kök)</b>ESP32 DevKit · DHT22 (sıcaklık, nem) · MQ-2 gaz · kızılötesi alev sensörü</div>
+      <div class="kutu"><b>Düğüm N2</b>ESP32 DevKit · DHT22 · Deneyap gaz modülü · kızılötesi alev sensörü</div>
+      <div class="kutu"><b>ESP32-CAM</b>OV2640 kamera · MJPEG yayın ve anlık fotoğraf (görsel doğrulama)</div>
+    </div>
+  </div>
+  <div class="ok"><span>ölçüm 10 s aralıkla · yerel karar: 4 ölçüt, şüphe, komşu sorgusu</span></div>
+  <div class="katman">
+    <h3>2. Haberleşme katmanı</h3>
+    <div class="satir">
+      <div class="kutu vurgu"><b>Wi-Fi (IEEE 802.11n, 2,4 GHz)</b>N1 erişim noktası kurar (192.168.4.1), N2 ve kamera istemci olarak bağlanır</div>
+      <div class="kutu vurgu"><b>CoAP / UDP 5683</b>/sens (NON), /state (GET), /alarm (CON), /health, /zaman (PUT)</div>
+      <div class="kutu"><b>USB seri (115200 bit/s)</b>Kök düğüm satırları: VERI {json}, OLAY {json}; saat komutu Z&lt;utc&gt;</div>
+    </div>
+  </div>
+  <div class="ok"><span>CoAP POST /sens, /olay ya da seri satır</span></div>
+  <div class="katman">
+    <h3>3. Veri işleme katmanı (bilgisayar, Python)</h3>
+    <div class="satir">
+      <div class="kutu"><b>Alıcılar</b>pyserial seri okuyucu · aiocoap CoAP sunucusu · saat dağıtımı</div>
+      <div class="kutu"><b>Ham kayıt</b>Değiştirilmeyen günlük JSONL dosyası (satır numarasıyla izlenebilir)</div>
+      <div class="kutu"><b>Kalite denetimi</b>Bayat (GEC, TEKRAR, SIKISMIS) ve yanlış (EKSIK, ARALIK_DISI, KABLO_SUPHESI, SICRAMA) veri bayrakları</div>
+      <div class="kutu"><b>İşlenmiş veri</b>SQLite: ölçüm ve olay tabloları, düzeltilmiş zaman damgası</div>
+    </div>
+  </div>
+  <div class="ok"><span>REST (HTTP/JSON) ve WebSocket anlık yayın</span></div>
+  <div class="katman">
+    <h3>4. Uygulama katmanı</h3>
+    <div class="satir">
+      <div class="kutu"><b>FastAPI sunucusu</b>/api/durum, /api/olcum, /api/olaylar, /api/kalite, /ws</div>
+      <div class="kutu"><b>Web paneli (React)</b>3D saha haritası, düğüm kartları, zaman grafikleri, olay geçmişi, veri kalitesi, kamera</div>
+      <div class="kutu vurgu"><b>Uyarı</b>Panelde alarm şeridi ve düğüm vurgusu · düğümde mavi LED (yanıp sönen: şüphe, sürekli: alarm)</div>
+    </div>
+  </div>
+</div>
+
+<!-- Sekil 2: karar akisi -->
+<div class="sekil" id="karar">
+  <div class="akis">
+    <div class="adim">Ölçüm (her 10 s): sıcaklık, bağıl nem, gaz ve alev gerilimi</div>
+    <div class="asagi">↓</div>
+    <div class="adim">Dört ölçüt: sıcaklık artışı ≥ 3 °C/dk · nem düşüşü ≥ 8 %/dk · gaz tabana göre ≥ %30 artış · alev tabana göre ≥ %40 düşüş</div>
+    <div class="asagi">↓</div>
+    <div class="karar">Son 30 s içinde en az 2 ölçüt aşıldı mı?</div>
+    <div class="asagi">↓ evet (hayırsa NORMAL)</div>
+    <div class="karar">3 ya da 4 ölçüt aşıldı mı?</div>
+    <div class="asagi">↓ hayır (evetse doğrudan ORTA)</div>
+    <div class="adim">Şüphe: komşunun /state kaynağı CoAP GET ile sorulur (son 120 s içinde şüphesi var mı?)</div>
+    <div class="asagi">↓</div>
+    <div class="dallar">
+      <div class="dal dusuk"><b>m = 0 onay</b>DÜŞÜK<br>20 s sonra yeniden sorulur; art arda 3 kez olursa ORTA</div>
+      <div class="dal orta"><b>m = 1 onay</b>ORTA<br>Kök düğüme CON /alarm; 60 s sonra yeniden sorulur</div>
+      <div class="dal yuksek"><b>m ≥ 2 onay</b>YÜKSEK<br>En az 3 düğüm gerekir (2 düğümlü testte oluşmaz)</div>
+      <div class="dal orta"><b>Komşu yanıt vermedi</b>ORTA<br>1+2+4+8 = 15 s içinde yanıt yoksa güvenli taraf</div>
+    </div>
+  </div>
+</div>
+
+<!-- Sekil 3: devre semasi -->
+<div class="sekil" id="devre">
+<svg viewBox="0 0 960 520" width="952" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="u" markerWidth="6" markerHeight="6" refX="3" refY="3"><circle cx="3" cy="3" r="2.2" fill="#111"/></marker></defs>
+  <!-- ESP32 -->
+  <rect x="370" y="70" width="220" height="380" rx="8" fill="#f2f2f2" stroke="#111" stroke-width="2"/>
+  <text x="480" y="100" text-anchor="middle" font-size="18" font-weight="bold">ESP32 DevKit (30 pin)</text>
+  <g font-size="14">
+    <text x="380" y="150">3V3</text><text x="380" y="190">GND</text><text x="380" y="230">VIN (5 V)</text>
+    <text x="580" y="150" text-anchor="end">D4 (GPIO4)</text>
+    <text x="580" y="250" text-anchor="end">D35 (GPIO35, ADC1)</text>
+    <text x="580" y="350" text-anchor="end">D34 (GPIO34, ADC1)</text>
+    <text x="580" y="420" text-anchor="end">D2 (GPIO2) LED</text>
+  </g>
+  <!-- DHT22 -->
+  <rect x="700" y="110" width="200" height="90" rx="6" fill="#fff" stroke="#111" stroke-width="1.5"/>
+  <text x="800" y="138" text-anchor="middle" font-size="16" font-weight="bold">DHT22</text>
+  <text x="800" y="160" text-anchor="middle" font-size="13">VCC 3,3 V · GND</text>
+  <text x="800" y="180" text-anchor="middle" font-size="13">DATA → D4</text>
+  <line x1="590" y1="145" x2="700" y2="145" stroke="#111" stroke-width="2"/>
+  <!-- Alev -->
+  <rect x="700" y="215" width="200" height="80" rx="6" fill="#fff" stroke="#111" stroke-width="1.5"/>
+  <text x="800" y="243" text-anchor="middle" font-size="16" font-weight="bold">Alev sensörü (IR)</text>
+  <text x="800" y="266" text-anchor="middle" font-size="13">VCC 3,3 V · GND · AO → D35</text>
+  <line x1="590" y1="245" x2="700" y2="245" stroke="#111" stroke-width="2"/>
+  <!-- Gaz -->
+  <rect x="700" y="310" width="230" height="110" rx="6" fill="#fff" stroke="#111" stroke-width="1.5"/>
+  <text x="815" y="336" text-anchor="middle" font-size="16" font-weight="bold">Gaz sensörü</text>
+  <text x="815" y="358" text-anchor="middle" font-size="13">N1: MQ-2, VCC 5 V (VIN)</text>
+  <text x="815" y="377" text-anchor="middle" font-size="13">AO → bölücü (10 kΩ / 20 kΩ) → D34</text>
+  <text x="815" y="396" text-anchor="middle" font-size="13">N2: Deneyap gaz, 3,3 V, A0 → D34</text>
+  <line x1="590" y1="345" x2="700" y2="345" stroke="#111" stroke-width="2"/>
+  <!-- Bolucu detay -->
+  <g transform="translate(40,300)">
+    <text x="0" y="0" font-size="15" font-weight="bold">MQ-2 çıkışı için gerilim bölücü</text>
+    <text x="0" y="22" font-size="13">AO (0–5 V) ─ 10 kΩ ─┬─ D34 (en çok 3,33 V)</text>
+    <text x="0" y="44" font-size="13" xml:space="preserve">                               └─ 20 kΩ ─ GND</text>
+    <text x="0" y="74" font-size="13">Vçıkış = Vgiriş × 20 / (10 + 20)</text>
+    <text x="0" y="96" font-size="13">ESP32 ADC girişi 3,3 V'u aşmamalıdır.</text>
+  </g>
+  <!-- Guc -->
+  <g transform="translate(40,90)">
+    <text x="0" y="0" font-size="15" font-weight="bold">Besleme</text>
+    <text x="0" y="22" font-size="13">USB 5 V ya da 18650 + MT3608 (5,0 V)</text>
+    <text x="0" y="44" font-size="13">3V3: DHT22, alev, Deneyap gaz</text>
+    <text x="0" y="66" font-size="13">VIN (5 V): MQ-2 ısıtıcısı</text>
+    <text x="0" y="88" font-size="13">Tüm GND uçları ortak</text>
+  </g>
+  <line x1="320" y1="145" x2="370" y2="145" stroke="#111" stroke-width="2"/>
+  <line x1="320" y1="185" x2="370" y2="185" stroke="#111" stroke-width="2"/>
+  <line x1="320" y1="225" x2="370" y2="225" stroke="#111" stroke-width="2"/>
+  <text x="480" y="480" text-anchor="middle" font-size="13">Analog girişler ADC1 üzerindedir; ADC2 Wi-Fi etkinken kullanılamaz.</text>
+</svg>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,128 @@
+{
+ "T3_T5_coap": {
+  "CON": {
+   "gonderilen": 500,
+   "kaydedilen": 500,
+   "n": 500,
+   "medyan_ms": 1.8,
+   "p95_ms": 2.26,
+   "en_cok_ms": 5.41,
+   "ort_ms": 1.87
+  },
+  "NON": {
+   "gonderilen": 500,
+   "kaydedilen": 500
+  },
+  "alarm_yayin": {
+   "n": 50,
+   "medyan_ms": 1.8,
+   "p95_ms": 2.04,
+   "en_cok_ms": 4.4,
+   "ort_ms": 1.88
+  }
+ },
+ "T4_kalite": [
+  {
+   "adim": "Saat ayarlanmadan gelen ilk olcum",
+   "beklenen": [
+    "SAATSIZ"
+   ],
+   "uretilen": [
+    "SAATSIZ"
+   ],
+   "dogru": true
+  },
+  {
+   "adim": "Saat ayarli normal olcum",
+   "beklenen": [],
+   "uretilen": [],
+   "dogru": true
+  },
+  {
+   "adim": "Ayni sira numarasi tekrar",
+   "beklenen": [
+    "TEKRAR"
+   ],
+   "uretilen": [
+    "TEKRAR"
+   ],
+   "dogru": true
+  },
+  {
+   "adim": "Iki mesaj atlanmis",
+   "beklenen": [
+    "ARALIK"
+   ],
+   "uretilen": [
+    "ARALIK"
+   ],
+   "dogru": true
+  },
+  {
+   "adim": "40 s gec ulasan olcum",
+   "beklenen": [
+    "GEC"
+   ],
+   "uretilen": [
+    "GEC"
+   ],
+   "dogru": true
+  },
+  {
+   "adim": "DHT22 okunamadi (T bos)",
+   "beklenen": [
+    "EKSIK"
+   ],
+   "uretilen": [
+    "EKSIK"
+   ],
+   "dogru": true
+  },
+  {
+   "adim": "Aralik disi sicaklik (120 C)",
+   "beklenen": [
+    "ARALIK_DISI"
+   ],
+   "uretilen": [
+    "ARALIK_DISI"
+   ],
+   "dogru": true
+  },
+  {
+   "adim": "10 s sonra 120 C -> 24 C (sicrama)",
+   "beklenen": [
+    "SICRAMA"
+   ],
+   "uretilen": [
+    "SICRAMA"
+   ],
+   "dogru": true
+  },
+  {
+   "adim": "Gaz girisi 0 mV (1. olcum)",
+   "beklenen": [],
+   "uretilen": [],
+   "dogru": true
+  },
+  {
+   "adim": "Gaz girisi 60 s boyunca 0 mV",
+   "beklenen": [
+    "KABLO_SUPHESI"
+   ],
+   "uretilen": [
+    "KABLO_SUPHESI"
+   ],
+   "dogru": true
+  },
+  {
+   "adim": "Kart yeniden basladi",
+   "beklenen": [
+    "YENIDEN_BASLADI"
+   ],
+   "uretilen": [
+    "YENIDEN_BASLADI"
+   ],
+   "dogru": true
+  }
+ ]
+}
