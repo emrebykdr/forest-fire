@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kablolama Rehberi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: atölye talimat föyü, sakin ve net; her adım tek iş
+   IDEA: montaj kılavuzunun numaralı sayfaları: solda canlı 3B kesit, sağda o sayfanın talimatı
+   PICTURE: saydam gövde içinde gerçek yollarından giden renkli kablolar; geçerli adımın kabloları parlak, öncekiler soluk
+   COLOUR and TYPE: buz zemin, koyu mürekkep, kablolar kendi renklerinde, seçili parça pembe; Space Grotesk başlık, Inter metin
+   LAYOUT: başlık + ürün seçimi; 3B sahne | adım paneli; altta kesim listesi ve notlar */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--panel:light-dark(#f6fbfd,#0b2d3a);--stage:light-dark(#eef8fb,#e3eef2);--ink:light-dark(#06222e,#e2f1f6);--mute:light-dark(#3f5f6b,#9cbcc7);--line:light-dark(#b9d7e1,#1d4656);--acc:#ff2e7e;--warn:light-dark(#fff1d6,#3a2c10);--warnink:light-dark(#6b4500,#f6d58e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.wrap{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:end;justify-content:space-between}
+h1{font:700 clamp(32px,4.4vw,48px)/1.05 "Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.15;text-wrap:balance}
+.lede{margin:8px 0 12px;color:var(--mute);max-width:60ch}
+.prod{display:inline-flex;border:1px solid var(--ink);border-radius:22px;padding:3px;gap:3px;flex-wrap:wrap}
+.prod button{font:600 15px/1 Inter,sans-serif;min-height:40px;padding:0 16px;border:0;border-radius:19px;background:transparent;color:var(--ink);cursor:pointer}
+.prod button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+.figs{display:grid;grid-template-columns:repeat(3,auto);gap:4px 28px}
+.figs b{display:block;font:700 22px/1.2 "Space Grotesk",Inter,sans-serif;white-space:nowrap}
+.figs span{font-size:13px;color:var(--mute)}
+.main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;margin-top:20px;align-items:start}
+.stage{position:relative;background:var(--stage);border:1px solid var(--line);border-radius:14px;overflow:hidden;height:clamp(460px,74vh,780px)}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.bar{position:absolute;left:12px;right:12px;top:12px;display:flex;flex-wrap:wrap;gap:8px;z-index:3;pointer-events:none}
+.bar>*{pointer-events:auto}
+.chip{font:500 14px/1 Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #b9d7e1;background:#f6fbfd;color:#06222e;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.chip[aria-pressed=true]{background:#06222e;color:#f6fbfd;border-color:#06222e}
+button:focus-visible,.chip:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.msg{position:absolute;inset:0;display:grid;place-items:center;color:#3f5f6b;font-size:15px;padding:20px;text-align:center}
+#labels{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+.lb{position:absolute;transform:translate(-50%,-135%);background:#06222e;color:#fff;font:600 12px/1.2 Inter,sans-serif;padding:4px 7px;border-radius:6px;white-space:nowrap;border-left:4px solid var(--c)}
+.lb::after{content:"";position:absolute;left:50%;bottom:-4px;width:7px;height:7px;background:#06222e;transform:translateX(-50%) rotate(45deg)}
+.hint{position:absolute;left:12px;bottom:12px;z-index:3;font-size:13px;color:#3f5f6b;background:#f6fbfdcc;padding:6px 10px;border-radius:8px}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.steps button{font:600 14px/1 "Space Grotesk",Inter,sans-serif;min-width:40px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;font-variant-numeric:tabular-nums}
+.steps button.done{background:color-mix(in srgb,var(--ink) 12%,transparent)}
+.steps button[aria-current=step]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.kicker{font-size:13px;color:var(--mute);margin-bottom:2px}
+aside h2{font-size:24px;margin-bottom:10px}
+aside ol{margin:0 0 12px;padding-left:22px}
+aside li{margin:6px 0}
+.warn{background:var(--warn);color:var(--warnink);border-radius:10px;padding:10px 12px;font-size:15px;margin:0 0 12px}
+.warn b{display:block}
+.wt{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:14px}
+.wt td{border-top:1px solid var(--line);padding:7px 4px;vertical-align:top}
+.wt td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}
+.sw{display:inline-block;width:22px;height:8px;border-radius:4px;vertical-align:middle;margin-right:6px;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent)}
+.nav{display:flex;gap:10px;justify-content:space-between}
+.nav button{flex:1;font:600 15px/1 Inter,sans-serif;min-height:46px;border-radius:12px;border:1px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.nav button.go{background:var(--ink);color:var(--panel)}
+.nav button:disabled{opacity:.35;cursor:default}
+section h2{font-size:28px;margin-bottom:6px}
+.cut{width:100%;border-collapse:collapse;font-size:15px;background:var(--panel);border-radius:12px;overflow:hidden}
+.cut th,.cut td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.cut th{font:700 14px/1.2 "Space Grotesk",Inter,sans-serif;color:var(--mute)}
+.cut td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.notes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;font-size:15px;margin-top:22px}
+.notes div{border-top:2px solid var(--ink);padding-top:10px}
+.notes b{display:block;font:700 16px/1.3 "Space Grotesk",sans-serif;margin-bottom:4px}
+.fine{color:var(--mute);font-size:13px;margin-top:16px}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.notes{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.figs{grid-template-columns:repeat(2,auto)}.stage{height:420px}.cut{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="band">
+<header class="wrap">
+  <div>
+    <h1>Kablolama rehberi</h1>
+    <p class="lede" id="lede"></p>
+    <div class="prod" role="group" aria-label="Kutu seçimi">
+      <button data-p="node" aria-pressed="true">Sensör düğümü</button>
+      <button data-p="cam" aria-pressed="false">Kamera (ESP32-CAM)</button>
+    </div>
+  </div>
+  <div class="figs" id="figs"></div>
+</header>
+<div class="wrap main">
+  <div class="stage" id="stage">
+    <div class="msg" id="msg">3B model yükleniyor…</div>
+    <div id="labels"></div>
+    <div class="bar">
+      <button class="chip" id="t-body" aria-pressed="true">Gövde saydam</button>
+      <button class="chip" id="t-lab" aria-pressed="true">Etiketler</button>
+      <button class="chip" id="t-view">Adım görünümü</button>
+    </div>
+    <div class="hint">Sürükle: döndür · iki parmak / tekerlek: yakınlaş · ← → adım değiştir</div>
+  </div>
+  <aside aria-live="polite">
+    <div class="steps" id="steps"></div>
+    <div class="kicker" id="kick"></div>
+    <h2 id="st"></h2>
+    <ol id="sl"></ol>
+    <div id="sw"></div>
+    <table class="wt" id="swt"></table>
+    <div class="nav"><button id="prev">← Geri</button><button id="next" class="go">İleri →</button></div>
+  </aside>
+</div>
+</div>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Kesim listesi</h2>
+  <p class="lede">Boylar kablonun kutudaki yolundan hesaplandı, her birine 3 cm lehim ve toparlama payı eklendi. Hepsini önceden kesip uçlarını 3–4 mm açıp kalayla.</p>
+  <table class="cut stack" id="cut"></table>
+  <div class="notes" id="notes"></div>
+  <p class="fine">Yönler kutuya önden bakılarak verildi: anahtar ve USB-C'nin olduğu yan soldadır. ESP32 pinleri 38 pinli ESP32-DevKitC dizilişine göre çizildi; kartın üzerindeki yazıyla mutlaka karşılaştır. Modüllerin pin sırası üreticiye göre değişebilir, her zaman modülün üstündeki yazıya göre bağla.</p>
+</div></section>
+
+<script type="application/json" id="geo">__DATA__</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const DATA = JSON.parse(document.getElementById('geo').textContent);
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CNAME = {p:'Kırmızı', sw:'Kırmızı (anahtarlı)', g:'Siyah', v3:'Turuncu', d4:'Sarı', a35:'Mavi', a34:'Yeşil', mq:'Mor', ant:'Hazır pigtail'};
+const MT = 'MT3608 5 V yükseltici', TP = 'TP4056 USB-C şarj', SWN = 'Güç anahtarı (MTS-102)';
+const ALL = [0.55, 0.38, -0.78];
+const CFG = {
+ node: {
+  lede: 'Sensör düğümünde 23 kablo var. Her adımda yalnızca o adımın kabloları parlak görünür; öncekiler soluk kalır.',
+  steps: [
+   {t:'Başlamadan önce', v:ALL, g:[0, 30, 80], z:1, parts:[MT, TP, 'Taşıyıcı pertinaks + dişi header'], l:[
+     'Pilleri yataktan çıkar. Devrede pil varken lehim yapma.',
+     'MT3608\'i masada ayarla: girişine pili geçici bağla (IN+ kırmızı, IN− siyah), çıkışı multimetreyle ölçerek trimpotu çevir ve 5,0 V\'a getir. Yeni modül 20 V\'a kadar verebilir; bu ayar yapılmadan ESP32\'ye bağlama.',
+     'ESP32\'nin iki sıra dişi header\'ını 4×6 cm pertinaksa lehimle. ESP32\'yi takıp çıkararak dene.',
+     'Aşağıdaki kesim listesindeki kabloları kes. Sensör tarafında kabloları pinlere lehimle ve makaron geçir: dupont soketler haznelere sığmıyor.'],
+    w:'Pin yerleri 38 pinli ESP32-DevKitC\'ye göre çizildi. Kartının üzerindeki 5V, GND, 3V3, 4, 34, 35 yazılarına göre bağla.'},
+   {t:'Pil yataklarını paralel bağla', v:[0.15, 0.95, -0.3], g:[0, 30, 150], z:0.55, parts:['2×18650 pil yatağı (paralel)'], l:[
+     'İki yatağı üst haznede yan yana koy; + uçları anahtar tarafında (önden bakınca solda) olsun.',
+     'İki kırmızı ucu sol arka köşede birleştir, lehimle, makaron geçir.',
+     'İki siyah ucu yatağın üstünden aynı köşeye getir, onları da birleştir.',
+     'Yatakları altlarından çift taraflı köpük bantla yapıştır.'],
+    w:'Kırmızı ile siyah asla aynı noktaya gelmemeli. Seri bağlarsan 7,4 V olur ve TP4056 yanar.'},
+   {t:'Pilleri TP4056\'ya indir', v:[0.8, 0.35, -0.5], g:[28, 20, 112], z:0.75, parts:['2×18650 pil yatağı (paralel)', TP], l:[
+     'Birleşen + ve − hattına birer kablo lehimle. Kablolar yatakla arka duvar arasındaki boşluktan aşağı iner, ara duvarın sol arka köşesindeki çentikten geçer.',
+     'Kırmızıyı TP4056\'nın B+, siyahı B− pedine lehimle. Bu pedler USB-C\'nin ters ucunda.',
+     'TP4056\'yı tabandaki cebine koy; USB-C yan duvardaki deliğe bakmalı.'],
+    w:'Lehimden önce multimetreyle hangi kablonun + olduğunu doğrula. Ters bağlantı TP4056\'yı yakar.'},
+   {t:'Anahtar ve 5 V yükseltici', v:[0.35, 0.6, -0.72], g:[8, 32, 82], z:0.55, parts:[TP, MT, SWN], l:[
+     'Anahtarı yan duvardaki 6 mm deliğe tak, dışarıdan somunla sık.',
+     'TP4056 OUT+ → anahtarın orta bacağı.',
+     'Anahtarın alt bacağı → MT3608 IN+. MTS-202\'nin 6 bacağı var; aynı sıradaki üç bacağı kullan.',
+     'TP4056 OUT− → MT3608 IN−. MT3608\'i cebine koy.',
+     'Anahtar şarj devresinin arkasında olduğu için kapalıyken de pil USB-C\'den şarj olur.'],
+    w:'Anahtarın hangi bacakla açtığını multimetrenin süreklilik (bip) modunda dene.'},
+   {t:'ESP32 pertinaksına 5 V ve GND', v:[0.5, 0.3, 0.8], g:[-8, 15, 88], z:0.62, parts:['Taşıyıcı pertinaks + dişi header', 'ESP32 DevKit (WROOM-32U)', MT], l:[
+     'Pertinaksı kutunun dışında hazırla. Kabloları pertinaksın arkasında, 5V ve GND pininin hemen yanındaki deliğe lehimle ve pinle lehim köprüsü kur.',
+     'Kabloları pertinaksın arkasında yatay götür, anahtar tarafındaki uçtan çıkar. Pertinaks kızağa bu uçtan girer.',
+     'MT3608 OUT+ → ESP32 5V, OUT− → ESP32 GND. Kablolar ESP32\'nin altından MT3608\'e gider.',
+     'Pertinaksı henüz kızağa sürme: 5–7. adımlardaki sensör kabloları da bu pertinaksa lehimlenecek.'],
+    w:'Lehimden sonra 5V ile GND arasını süreklilik modunda ölç; bip ötmemeli.'},
+   {t:'DHT22 sıcaklık-nem', v:[0.3, 0.45, -0.85], g:[5, 15, 64], z:0.7, parts:['DHT22 sıcaklık-nem'], l:[
+     'Modülü pinleri yukarı bakacak şekilde arka duvara köpük bantla yapıştır.',
+     'VCC → 3V3, DATA → GPIO4, GND → GND.',
+     'Kablolar sensör haznesinin tavanı boyunca gider, ara duvarın üst-arka çentiğinden geçer, sol arka köşeden elektronik haznesine çıkar.',
+     'Çıplak 4 bacaklı DHT22 kullanıyorsan DATA ile VCC arasına 10k direnç koy. Modülde bu direnç zaten var.']},
+   {t:'Alev sensörü', v:[-0.55, 0.45, -0.7], g:[-25, 30, 58], z:0.6, parts:['Alev sensörü (LM393, IR)'], l:[
+     'Pinleri yan keskiyle 2–3 mm kalacak şekilde kısalt, kabloları bu uçlara lehimle.',
+     'VCC → 3V3 (3V3 pininin yanındaki ikinci delik), GND → GND, AO → GPIO35. DO boş kalır.',
+     'Modülü kızağa üstten indir. IR diyotu kapaktaki pencereye bakacak şekilde öne bük.',
+     'Kablolar DHT22 kablolarıyla aynı yoldan, biraz daha yüksekten gider.'],
+    w:'Modülü 3,3 V ile besle. 5 V verirsen AO çıkışı ESP32\'nin girişini aşar.'},
+   {t:'MQ-2 ve gerilim bölücü', v:[0.45, 0.3, -0.84], g:[20, 28, 30], z:0.65, parts:['MQ-2 gaz sensörü', 'Gerilim bölücü (10k/20k)'], l:[
+     'Bölücü kartında 10k üstte, 20k altta seri bağlı; ikisinin birleştiği nokta "orta nokta".',
+     'MQ-2 AO → bölücü girişi (10k\'nın üstü). MQ-2 GND → bölücü GND (20k\'nın altı).',
+     'ESP32 5V → MQ-2 VCC. ESP32 GND → bölücü GND. Bölücü orta noktası → GPIO34.',
+     'Bütün sensör kabloları bitince pertinaksı kızağa sür ve ESP32\'yi tak.'],
+    w:'MQ-2 AO\'yu bölücüsüz GPIO34\'e bağlama: 5 V\'a kadar çıkar, ESP32 3,3 V kaldırır.'},
+   {t:'Anten', v:[0.75, 0.3, -0.6], g:[25, 32, 108], z:0.5, parts:['2.4 GHz anten (RP-SMA)', 'ESP32 DevKit (WROOM-32U)'], l:[
+     'U.FL – RP-SMA pigtail kablosunun RP-SMA ucunu yan duvardaki deliğe tak, iç ve dış somunla sık.',
+     'U.FL ucunu ESP32 modülünün üstündeki küçük sokete bastırarak tak; tık sesi gelir.',
+     'Anteni dışarıdan RP-SMA\'ya vidala.'],
+    w:'WROOM-32U\'nun kendi anteni yok. Anten takılmadan Wi-Fi neredeyse hiç çekmez.'},
+   {t:'Test ve kapatma', v:ALL, g:[0, 30, 80], z:1, cover:true, parts:[], l:[
+     'Pilleri takmadan: 5V–GND, 3V3–GND ve B+–B− arasında bip ötmemeli.',
+     'ESP32\'yi soketinden çıkar, pilleri tak, anahtarı aç: pertinaktaki 5V pini 4,9–5,1 V göstermeli.',
+     'Anahtarı kapat, ESP32\'yi tak, aç. Seri monitörde DHT22 ve MQ-2 değerleri gelmeli (karar kodu her rapor için bir JSON satırı yazar).',
+     'MQ-2\'ye 3 dakika ısınma süresi ver. Alev sensörünü çakmakla 30–50 cm\'den dene.',
+     'USB-C\'den şarjı dene. Sonra ön kapağı üstten sür ve M3×6 vidayla kilitle.']}
+  ],
+  notes: [
+   ['Montaj sırası', 'Sensörleri yerleştir ve kablolarını lehimle, kabloları köşeden yukarı çıkar, pil tarafını bağla, ESP32 pertinaksını dışarıda lehimle, kızağa sür, test et, kapağı kapat.'],
+   ['Kablo', '24 AWG silikon kablo, dış çapı yaklaşık 1,5 mm. Kutudaki köşe kanalı 11 kabloyu sığdıracak kadar geniş; kabloları kablo bağıyla arka duvardaki köprülere tuttur.'],
+   ['Güvenlik', '18650 hücreye doğrudan lehim yapma, sadece yatağın uçlarına lehimle. Pilleri en son tak. Kısa devrede kablo saniyeler içinde ısınır.']
+  ]
+ },
+ cam: {
+  lede: 'Kamera kutusunda 7 kablo var: pil, şarj, anahtar ve 5 V yükseltici. ESP32-CAM\'e sadece 5V ve GND gider.',
+  steps: [
+   {t:'Başlamadan önce', v:ALL, g:[0, 18, 52], z:1, parts:[MT, 'ESP32-CAM', 'Soket pertinaks (dişi header)'], l:[
+     'Yazılımı ESP32-CAM\'e kutuya koymadan önce masada yükle (anlatımı kamera_rehberi.html, 2. adım).',
+     'MT3608\'i masada 5,0 V\'a ayarla (girişe pil, çıkışta multimetre, trimpotu çevir).',
+     'ESP32-CAM\'in takılacağı iki 8\'li dişi header\'ı soket pertinaksına lehimle.'],
+    w:'Kart lens sana, microSD yuvası üstte dururken 5V sol sıranın en üstündeki pin, GND hemen altındaki. Kartının üzerindeki yazıyla kontrol et.'},
+   {t:'Pili TP4056\'ya bağla', v:[0.2, 0.3, -0.93], g:[2, 20, 50], z:0.95, parts:['1×18650 pil yatağı', TP], l:[
+     'Pil yatağının + ucu üstte, − ucu altta kalacak şekilde sol bölmeye köpük bantla yapıştır.',
+     'Kırmızı kablo yatağın önünden (kapak tarafından) aşağı iner, siyah yatağın altından geçer.',
+     'İkisi de ara duvarın alt-arka çentiğinden kamera bölmesine geçer: kırmızı → B+, siyah → B−.',
+     'TP4056\'yı tabana yapıştır; USB-C sağ yan duvardaki deliğe bakmalı.'],
+    w:'Lehimden önce + ucu multimetreyle doğrula. Ters bağlantı TP4056\'yı yakar.'},
+   {t:'Anahtar ve MT3608 girişi', v:[-0.6, 0.35, -0.7], g:[-12, 18, 22], z:0.55, parts:[TP, MT, SWN], l:[
+     'Anahtarı sağ yan duvardaki deliğe tak, somunla sık.',
+     'TP4056 OUT+ → anahtarın orta bacağı; anahtarın alt bacağı → MT3608 IN+.',
+     'TP4056 OUT− → MT3608 IN−.',
+     'MT3608 arka duvarda dik durur: önce kabloları lehimle, sonra köpük bantla yapıştır.']},
+   {t:'5 V\'u ESP32-CAM\'e taşı', v:[-0.35, 0.3, 0.88], g:[-5, 10, 56], z:0.5, parts:[MT, 'Soket pertinaks (dişi header)', 'ESP32-CAM'], l:[
+     'MT3608 OUT+ ve OUT− kablolarını rafın arka köşesindeki çentikten yukarı geçir.',
+     'Soket pertinaksın arkasında: OUT+ → ESP32-CAM 5V pininin deliği (en üst), OUT− → hemen altındaki GND deliği.',
+     'Pertinaksı arka duvara köpük bantla yapıştır; bandı kabloların geçmediği üst kısma koy.']},
+   {t:'Test ve kapatma', v:ALL, g:[0, 18, 52], z:1, cover:true, parts:[], l:[
+     'Pil takmadan soketteki 5V–GND arasında bip ötmemeli.',
+     'ESP32-CAM\'i takmadan pili tak, anahtarı aç: sokette 4,9–5,1 V ölçmelisin.',
+     'Anahtarı kapat, ESP32-CAM\'i tak, aç. Kart Wi-Fi\'ye bağlanıp görüntü vermeli.',
+     'USB-C\'ye adaptör tak: TP4056\'nın kırmızı ışığı yanar, pil dolunca maviye ya da yeşile döner.',
+     'Kapağı üstten sür ve vidala.']}
+  ],
+  notes: [
+   ['Güç yolu', '18650 → TP4056 (B+/B−) → OUT+ → anahtar → MT3608 → 5 V → ESP32-CAM. Dışarıdan USB-C takılınca hem şarj eder hem kamerayı besler.'],
+   ['Kablo', '24 AWG silikon kablo. Kırmızı kablo pil yatağının önünden iner; kapakla yatak arasında 3,7 mm boşluk var, kabloyu bantla yatağa yapıştır.'],
+   ['Programlama', 'Yazılımı güncellemek için ESP32-CAM\'i soketten çıkar, kamera_rehberi.html 2. adımdaki gibi DevKit üzerinden yükle.']
+  ]
+ }
+};
+
+let prod = location.hash === '#kamera' ? 'cam' : 'node';
+let step = 0;
+let onStep = () => {};
+
+const lenTxt = mm => (mm / 10).toLocaleString('tr-TR', {maximumFractionDigits: 0}) + ' cm';
+const renderInfo = () => {
+  const D = DATA[prod], C = CFG[prod];
+  $('lede').textContent = C.lede;
+  const tot = D.wires.reduce((s, w) => s + w.len, 0);
+  $('figs').innerHTML = [[String(D.wires.length), 'kablo'], [lenTxt(tot), 'toplam kablo (paylı)'], [String(C.steps.length), 'adım']]
+    .map(f => `<div><b>${esc(f[0])}</b><span>${esc(f[1])}</span></div>`).join('');
+  $('cut').innerHTML = '<thead><tr><th>Adım</th><th>Renk</th><th>Nereden</th><th>Nereye</th><th>Boy</th></tr></thead><tbody>' +
+    D.wires.map(w => `<tr><td>${w.s}</td><td><span class="sw" style="background:${esc(w.c)}"></span>${esc(CNAME[w.net] || '')}</td><td>${esc(w.a)}</td><td>${esc(w.b)}</td><td class="n">${lenTxt(w.len)}</td></tr>`).join('') + '</tbody>';
+  $('notes').innerHTML = C.notes.map(([h, t]) => `<div><b>${esc(h)}</b>${esc(t)}</div>`).join('');
+  document.querySelectorAll('.prod button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.p === prod)));
+  document.title = prod === 'cam' ? 'Kamera Kablolama' : 'Düğüm Kablolama';
+};
+const renderStep = () => {
+  const D = DATA[prod], C = CFG[prod], S = C.steps[step], n = C.steps.length;
+  $('steps').innerHTML = C.steps.map((s, k) => `<button data-s="${k}" class="${k < step ? 'done' : ''}" ${k === step ? 'aria-current="step"' : ''} title="${esc(s.t)}">${k}</button>`).join('');
+  $('kick').textContent = `Adım ${step} / ${n - 1}`;
+  $('st').textContent = S.t;
+  $('sl').innerHTML = S.l.map(x => `<li>${esc(x)}</li>`).join('');
+  $('sw').innerHTML = S.w ? `<p class="warn"><b>Dikkat</b>${esc(S.w)}</p>` : '';
+  const ws = D.wires.filter(w => w.s === step);
+  $('swt').innerHTML = ws.length ? '<tbody>' + ws.map(w => `<tr><td><span class="sw" style="background:${esc(w.c)}"></span></td><td>${esc(w.a)} → ${esc(w.b)}</td><td class="n">${lenTxt(w.len)}</td></tr>`).join('') + '</tbody>' : '';
+  $('prev').disabled = step === 0;
+  $('next').disabled = step === n - 1;
+  $('next').textContent = step === n - 1 ? 'Bitti' : 'İleri →';
+  onStep();
+};
+const go = k => { const n = CFG[prod].steps.length; step = Math.max(0, Math.min(n - 1, k)); renderStep(); };
+$('steps').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) go(+b.dataset.s); });
+$('prev').addEventListener('click', () => go(step - 1));
+$('next').addEventListener('click', () => go(step + 1));
+addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea,select')) return;
+  if (e.key === 'ArrowRight') go(step + 1); else if (e.key === 'ArrowLeft') go(step - 1);
+});
+let setProd = p => { prod = p; step = 0; renderInfo(); renderStep(); };
+document.querySelector('.prod').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b && b.dataset.p !== prod) setProd(b.dataset.p); });
+addEventListener('hashchange', () => { const p = location.hash === '#kamera' ? 'cam' : 'node'; if (p !== prod) setProd(p); });
+renderInfo(); renderStep();
+
+const stage = $('stage'), msg = $('msg');
+if (!window.THREE || !THREE.OrbitControls) {
+  msg.textContent = '3B kütüphanesi yüklenemedi. İnternet bağlantısını kontrol edip sayfayı yenileyin; adımlar ve kesim listesi yine de okunabilir.';
+} else {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  stage.prepend(renderer.domElement);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(30, 1, 1, 6000);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.dampingFactor = 0.12;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a99a3, 0.85));
+  const key = new THREE.DirectionalLight(0xffffff, 0.95); key.position.set(160, 260, -220); scene.add(key);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.4); fill.position.set(-200, 80, 180); scene.add(fill);
+  const lineMat = new THREE.LineBasicMaterial({color: 0x06222e, transparent: true, opacity: 0.35});
+  const dec = (b64, T) => { const s = atob(b64), u = new Uint8Array(s.length); for (let k = 0; k < s.length; k++) u[k] = s.charCodeAt(k); return new T(u.buffer); };
+  const root = new THREE.Group(); scene.add(root);
+  const ACC = new THREE.Color('#ff2e7e'), NONE = new THREE.Color(0);
+  const cache = {};
+  const build = p => {
+    const D = DATA[p], g = {body: [], cover: [], comp: [], wires: [], joints: []};
+    for (const it of D.items) {
+      let geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(dec(it.p, Float32Array), 3));
+      geo.setIndex(new THREE.BufferAttribute(dec(it.i, it.w === 16 ? Uint16Array : Uint32Array), 1));
+      geo = geo.toNonIndexed(); geo.computeVertexNormals();
+      const mat = new THREE.MeshStandardMaterial({color: it.c, metalness: it.m ? 0.6 : 0.04, roughness: it.m ? 0.4 : 0.72});
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.userData = {n: it.n};
+      if (it.g !== 'comp') mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), lineMat));
+      g[it.g].push(mesh);
+    }
+    const solderMat = new THREE.MeshStandardMaterial({color: '#c9ced4', metalness: 0.7, roughness: 0.35});
+    const dot = new THREE.SphereGeometry(1, 14, 10);
+    for (const w of D.wires) {
+      const pts = w.p.map(q => new THREE.Vector3(q[0], q[1], q[2]));
+      const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+      const geo = new THREE.TubeGeometry(curve, Math.min(700, pts.length * 3), w.r, 10, false);
+      const mat = new THREE.MeshStandardMaterial({color: w.c, roughness: 0.45, metalness: 0.05, transparent: true});
+      const tube = new THREE.Mesh(geo, mat);
+      for (const e of [pts[0], pts[pts.length - 1]]) { const s = new THREE.Mesh(dot, solderMat); s.position.copy(e); tube.add(s); }
+      tube.userData = {w};
+      g.wires.push(tube);
+    }
+    const shrink = new THREE.MeshStandardMaterial({color: '#2a2d33', roughness: 0.6});
+    for (const j of D.joints) { const m = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 6, 16), shrink); m.position.set(...j.p); m.rotation.x = Math.PI / 2; m.userData = {s: j.s}; g.joints.push(m); }
+    const all = [].concat(g.body, g.cover, g.comp, g.wires, g.joints);
+    const box = new THREE.Box3(); g.body.forEach(m => box.expandByObject(m));
+    return {g, all, size: box.getSize(new THREE.Vector3())};
+  };
+  let cur = null, R = 360, target = new THREE.Vector3(), anim = null;
+  const ghost = {on: true}, labOn = {on: true};
+  const toV = (p, D) => new THREE.Vector3(p[0], p[2] - D.h / 2, -(p[1] - D.d / 2));
+  const goView = instant => {
+    const D = DATA[prod], S = CFG[prod].steps[step];
+    target = toV(S.g, D);
+    const to = new THREE.Vector3(...S.v).normalize().multiplyScalar(R * S.z).add(target);
+    if (instant || reduce) { anim = null; camera.position.copy(to); controls.target.copy(target); return; }
+    anim = {from: camera.position.clone(), to, ft: controls.target.clone(), t0: performance.now()};
+  };
+  const labels = $('labels');
+  let labs = [];
+  const apply = () => {
+    const S = CFG[prod].steps[step], last = step === CFG[prod].steps.length - 1;
+    for (const m of cur.g.body) { m.material.transparent = ghost.on; m.material.opacity = ghost.on ? 0.16 : 1; m.material.depthWrite = !ghost.on; m.material.needsUpdate = true; }
+    cur.g.cover.forEach(m => { m.visible = !!S.cover; });
+    const hl = new Set(S.parts);
+    for (const m of cur.g.comp) { const on = hl.has(m.userData.n); m.material.emissive.copy(on ? ACC : NONE); m.material.emissiveIntensity = on ? 0.35 : 0; }
+    for (const t of cur.g.wires) {
+      const w = t.userData.w, now = w.s === step || (last && w.s <= step);
+      t.visible = w.s <= step && step > 0;
+      t.material.opacity = now ? 1 : 0.28; t.material.depthWrite = now;
+      t.material.emissive.set(now && !last ? w.c : '#000'); t.material.emissiveIntensity = now && !last ? 0.22 : 0;
+      t.children.forEach(c => { c.visible = now; });
+    }
+    cur.g.joints.forEach(j => { j.visible = step >= j.userData.s && step > 0; });
+    labels.innerHTML = ''; labs = [];
+    if (last) return;
+    const seen = new Set();
+    for (const t of cur.g.wires) {
+      const w = t.userData.w; if (w.s !== step) continue;
+      for (const [txt, q] of [[w.a, w.p[0]], [w.b, w.p[w.p.length - 1]]]) {
+        const k = txt + q.join(); if (seen.has(k)) continue; seen.add(k);
+        const el = document.createElement('div'); el.className = 'lb'; el.textContent = txt; el.style.setProperty('--c', w.c);
+        labels.appendChild(el); labs.push({el, v: new THREE.Vector3(q[0], q[1], q[2])});
+      }
+    }
+  };
+  const show = () => {
+    if (!cache[prod]) cache[prod] = build(prod);
+    while (root.children.length) root.remove(root.children[0]);
+    cur = cache[prod];
+    cur.all.forEach(m => root.add(m));
+    R = Math.max(cur.size.x, cur.size.y, cur.size.z) * 2.5 + 60;
+  };
+  let shown = null;
+  onStep = () => { if (shown !== prod) { show(); shown = prod; apply(); goView(true); } else { apply(); goView(false); } };
+  $('t-body').addEventListener('click', () => { ghost.on = !ghost.on; $('t-body').setAttribute('aria-pressed', String(ghost.on)); apply(); });
+  $('t-lab').addEventListener('click', () => { labOn.on = !labOn.on; $('t-lab').setAttribute('aria-pressed', String(labOn.on)); labels.style.display = labOn.on ? '' : 'none'; });
+  $('t-view').addEventListener('click', () => goView(false));
+  const resize = () => { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < 520 ? 42 : 30; camera.updateProjectionMatrix(); };
+  const ro = new ResizeObserver(resize); ro.observe(stage); resize();
+  msg.remove();
+  onStep();
+  const ease = t => t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2;
+  const pv = new THREE.Vector3();
+  const loop = now => {
+    if (anim) {
+      const t = Math.min(1, (now - anim.t0) / 700), k = ease(t);
+      camera.position.lerpVectors(anim.from, anim.to, k); controls.target.lerpVectors(anim.ft, target, k);
+      if (t === 1) anim = null;
+    }
+    controls.update();
+    renderer.render(scene, camera);
+    if (labOn.on && labs.length) {
+      const w = stage.clientWidth, h = stage.clientHeight;
+      for (const L of labs) {
+        pv.copy(L.v).project(camera);
+        const vis = pv.z < 1 && Math.abs(pv.x) < 1.05 && Math.abs(pv.y) < 1.05;
+        L.el.style.display = vis ? '' : 'none';
+        if (vis) { L.el.style.left = ((pv.x + 1) / 2 * w) + 'px'; L.el.style.top = ((1 - pv.y) / 2 * h) + 'px'; }
+      }
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+}
+</script>
+</body>
+</html>

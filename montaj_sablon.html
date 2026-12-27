@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Montaj Rehberi</title>
+<style>
+/*__CSS__*/
+.chip[aria-pressed=true]{background:#06222e;color:#fff}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Kartı ve sensörleri kutuya takma</h1>
+<div class="main">
+  <div class="stage" id="stage">
+    <div id="labels"></div>
+    <div class="bar">
+      <button class="chip" id="v-step">Adım görünümü</button>
+      <button class="chip" id="v-front">Tam önden</button>
+      <button class="chip" id="t-body" aria-pressed="false">Kutuyu saydam yap</button>
+      <button class="chip" id="t-lab" aria-pressed="true">Etiketler</button>
+    </div>
+    <div class="hint">Sürükle: döndür · tekerlek: yakınlaş · ← → adım</div>
+  </div>
+  <aside>
+    <div class="steps" id="steps"></div>
+    <h2 id="st"></h2>
+    <ol id="sl"></ol>
+    <div id="sx"></div>
+    <div class="nav"><button id="prev">← Geri</button><button id="next" class="go">İleri →</button></div>
+  </aside>
+</div>
+</div>
+<script type="application/json" id="geo">/*__GEO__*/</script>
+<script>/*__THREE__*/</script>
+<script>/*__ORBIT__*/</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+// Kutuya önden bakış: x sağa, y yukarı, z bakana doğru. kutu.py'deki (x, y, z) burada (-x, z, y).
+const RED = '#d7263d', BLK = '#25272b', ORG = '#f28c28', PUR = '#6a3fc0', BRN = '#7a4630', GRN = '#1f9d55', YEL = '#f2c400', BLU = '#2f6fde';
+const P = 2.54, YT = 113.8, YB = YT - 11 * P, BF = 18.6, BKZ = 17;
+const px = i => 23 - i * P;
+// Karttan çıkan kablolar. n: köşe çentiğindeki yeri (x, z); end: çentikten sensöre giden yol (son nokta soketin arkası)
+const DY = 62.5, DZ = 11.8, MY = 60.5;
+// mini breadboard kutudaki yeri: r sıra (1 üstte), k delik (0 oluğa yakın, 4 kenarda)
+const BY = r => 31.5 - (r - 9) * P, BZ = k => 27.5 + (k + 1.5) * P;
+const toBB = (nx, nz, lane, r) => [[nx, 62, nz], [lane, 60, 38], [lane, BY(r), BZ(4)], [-19, BY(r), BZ(4)]];
+const W = {
+  v1: {c: RED, cn: 'Kırmızı', band: 1, pin: '3V3', i: 0, y: YT + P, z: 21, n: [-41.6, 7.4], s: 5, to: 'DHT22 +', end: [[-41.6, 66, 7.4], [10, 66, 7.4], [18.96, 66, DZ], [18.96, DY, DZ]]},
+  d4: {c: ORG, cn: 'Turuncu', pin: 'D4', i: 4, y: YT + P, z: 21, n: [-41.6, 9.6], s: 5, to: 'DHT22 out', end: [[-41.6, 64, 9.6], [12, 64, 9.6], [21.5, 64.6, DZ], [21.5, DY, DZ]]},
+  g1: {c: BLK, cn: 'Siyah', pin: 'GND', i: 1, y: YT + P, z: 23, n: [-41.6, 11.8], s: 5, to: 'DHT22 −', end: [[-41.6, 66, 11.8], [12, 66, 12.2], [24.04, 66, DZ], [24.04, DY, DZ]]},
+  v2: {c: RED, cn: 'Kırmızı', band: 1, pin: '3V3', i: 0, y: YT - P, z: 21, n: [-39.4, 7.4], s: 6, to: 'breadboard 3. sıra', dd: [1, 0, 0], end: toBB(-39.4, 7.4, -38, 3)},
+  g4: {c: PUR, cn: 'Mor', pin: 'GND', i: 1, y: YB + P, z: 25, n: [-37.2, 9.6], s: 6, to: 'breadboard 7. sıra', dd: [1, 0, 0], end: toBB(-37.2, 9.6, -39.3, 7)},
+  sda: {c: BLU, cn: 'Mavi (yeni)', pin: 'D21', i: 10, y: YT + P, z: 25, n: [-37.2, 7.4], s: 6, to: 'breadboard 11. sıra', dd: [1, 0, 0], end: toBB(-37.2, 7.4, -40.6, 11)},
+  scl: {c: YEL, cn: 'Sarı (yeni)', pin: 'D19', i: 9, y: YT + P, z: 27, n: [-37.2, 11.8], s: 6, to: 'breadboard 15. sıra', dd: [1, 0, 0], end: toBB(-37.2, 11.8, -41.9, 15)},
+  a35: {c: BRN, cn: 'Kahverengi', pin: 'D35', i: 10, y: YB - P, z: 23, n: [-39.4, 9.6], s: 7, to: 'Alev çıkışı', dd: [1, 0, 0], end: [[-39.4, 62, 9.6], [6, 62, 9.6], [11, 61, 28], [12, 57, 40], [21, 57, 40]]},
+};
+// artık kullanılmayan iki kablo
+const OLD = {p2: {c: RED, cn: 'Kırmızı', pin: 'VIN', i: 0, y: YB + P, z: 23, to: 'boşta, ucunu bantla'}, a34: {c: ORG, cn: 'Turuncu', pin: 'D34', i: 11, y: YB - P, z: 21, to: 'boşta, ucunu bantla'}};
+const PW = {p1: {c: RED, cn: 'Kırmızı', pin: 'VIN', i: 0, to: 'MT3608 OUT+'}, g3: {c: PUR, cn: 'Mor', pin: 'GND', i: 1, to: 'MT3608 OUT−'}};
+// Sabit kablolar: s göründüğü adım, u kaybolduğu adım
+const X = [
+  {s: 1, c: GRN, p: [[-34.5, 140.5, 30], [-38, 140.5, 30], [-38, 134, 22], [-37, 80, 22], [-16.6, 79, 24], [-16.6, 72.6, 31]]},
+  {s: 1, c: PUR, p: [[34.5, 140.5, 30], [39, 140.5, 30], [39, 152.5, 26], [-34, 152.5, 22], [-34.5, 134, 19], [-34.5, 83, 20], [-13, 82, 24], [-13, 78, 38], [-16.6, 72.6, 38]]},
+  {s: 1, c: RED, p: [[-16.6, 72.6, 27.6], [-18.5, 79, 29], [-22, 92.5, 34], [-28, 92.5, 35]]},
+  {s: 1, c: RED, p: [[-28, 89, 35], [-24.5, 88.5, 36], [-22, 79, 37], [0, 76.5, 33], [5.5, 72.6, 30]]},
+  {s: 1, c: BLK, p: [[-16.6, 72.6, 41.4], [-13, 76.5, 43], [2, 76.5, 43.5], [5.5, 72.6, 43]]},
+  {s: 1, u: 8, c: BRN, p: [[39.5, 72.6, 30], [39.5, 81, 30], [37, 81, 40], [34, 79, 50]], dup: [0, 0, 1]},
+  {s: 1, u: 8, c: BLK, p: [[39.5, 72.6, 43], [39.5, 76, 46], [28, 76, 52]], dup: [0, 0, 1]},
+  {s: 8, c: BRN, p: [[39.5, 72.6, 30], [39.8, 78, 28], [38, 80.5, 24]]},
+  {s: 8, c: RED, p: [[38, 80.5, 24], [30, 80.5, 22], [px(0), YB - P, 22], [px(0), YB - P, BF]]},
+  {s: 8, c: BLK, p: [[39.5, 72.6, 43], [39, 78, 43], [31, 78, 36]]},
+  {s: 8, c: PUR, p: [[31, 78, 36], [22, 78, 30], [px(1), YB - P, 24], [px(1), YB - P, BF]]},
+  ...[[BLK, 7], [RED, 3], [BLU, 11], [YEL, 15]].map(([c, r], j) => ({s: 6, c, ek: 1, p: [[-25.8 + j, 51.5, 13.4], [-25.8 + j, 59 - j, 14], [-24 + j * 1.5, 59 - j, 31], [-24 + j * 1.5, BY(r), BZ(2)], [-9.5, BY(r), BZ(2)]]})),
+  {s: 7, c: RED, p: [[-19, BY(3), BZ(3)], [-21.5, BY(3), BZ(3)], [-21.5, 62, 30], [-12, 62, 11], [8, 62, 11], [14, 62, 30], [14, 57, 47.6], [21, 57, 47.6]], dup: [1, 0, 0], d0: [1, 0, 0]},
+  {s: 7, c: BLK, p: [[-19, BY(7), BZ(3)], [-23, BY(7), BZ(3)], [-23, 61, 33], [-12, 61, 8], [8, 61, 8], [17, 61, 28], [16, 57, 43.8], [21, 57, 43.8]], dup: [1, 0, 0], d0: [1, 0, 0]},
+];
+const row = w => `<tr><td><span class="sw" style="background:${w.c}"></span>${w.cn}</td><td>${w.pin}</td><td>${w.to}</td></tr>`;
+const tbl = ks => `<table class="wt"><tr><th>Senin kablon</th><th>Kartta</th><th>Nereye</th></tr>${ks.map(k => row(W[k] || PW[k] || OLD[k])).join('')}</table>`;
+const STEPS = [
+ {t: 'Karttaki kabloları tanı ve etiketle', v: [0, 0.05, 1], g: [-8, 110, 18], d: 270, lab: 'board', l: [
+   'Kartı 3D’deki gibi çevir: soketler sana baksın, <b>3V3 sırası üstte, VIN sırası altta</b>. Fotoğrafındaki hâlini saat yönünde çeyrek tur döndür.',
+   'Her kablonun ucuna kâğıt bantla gideceği yeri yaz. Listede hepsi var.',
+   'Multimetrenin bip modunda her kabloyu kendi pininin soket deliğiyle kontrol et.'],
+  x: () => tbl(['v1', 'v2', 'g1', 'd4', 'p1', 'g3', 'g4', 'a35', 'p2', 'a34']),
+  w: 'Kırmızıların ikisi 3V3, ikisi VIN (5 V). Deneyap gaz sensörü 3,3 V ile çalışıyor: MQ-2 için ayırdığın <b style="display:inline">VIN kırmızısını ona takma</b>. O kırmızının ve turuncu D34’ün ucunu ayrı ayrı bantla.'},
+ {t: 'Karta iki yeni kablo lehimle', ph: 0.5, v: [0, 0.05, 1], g: [-8, 110, 18], d: 270, lab: 'yeni', l: [
+   'ESP32’yi soketten çıkar, pil ve USB takılı olmasın.',
+   '3V3 sırasında USB tarafından say: <b>10. pin D19</b>, <b>11. pin D21</b>. ESP32’nin üstündeki yazıyla karşılaştır.',
+   '<b>Mavi</b> kabloyu D21’in, <b>sarı</b> kabloyu D19’un dışındaki deliğe önden sok, arkada pine lehimle. Yaklaşık 25 cm kes.',
+   'Diğer uçları breadboard’a girecek: erkek jumper ucu kullan ya da teli kalayla.',
+   'Bip modunda ölç: D21 ile D19 birbirine <b>ötmemeli</b>, her biri kendi kablosuyla ötmeli.'],
+  x: () => tbl(['sda', 'scl']),
+  o: 'ESP32’nin alışılmış I2C pini D22’dir ama senin 12’li soketin ona yetişmiyor. D19’u kodda tanımladım, aynı işi görür.'},
+ {t: 'Kutuyu temizle, güç hattını kontrol et', v: [0.05, 0.45, 1], g: [0, 98, 30], d: 270, lab: 'power', l: [
+   'Alt sol bölmede parlak bir metal parça görünüyor, lehim kırıntısı olabilir. <b>Çıkar</b>, kutuyu ters çevirip silkele.',
+   'Pil takılı değilken bağlantıları modüllerin <b>üstündeki yazıya göre</b> kontrol et:',
+   'Pil + ➜ TP4056 <b>B+</b>, pil − ➜ <b>B−</b>.',
+   'TP4056 <b>OUT+</b> ➜ anahtarın orta bacağı. Anahtarın kenar bacağı ➜ MT3608 <b>IN+</b>.',
+   'TP4056 <b>OUT−</b> ➜ MT3608 <b>IN−</b>.'],
+  w: 'Fotoğraftan hangi kablonun B+ hangisinin B− olduğu seçilmiyor; 3D’deki yeşil/mor sırası tahmin. Pil ters bağlanırsa TP4056 yanar. Pile doğrudan lehim yapma, 18650 pil yatağı kullan.'},
+ {t: 'MT3608’i 5,0 V’a ayarla', v: [0.45, 0.7, 1], g: [16, 78, 36], d: 150, lab: 'mt', l: [
+   'Boşta duran kahverengi ve siyah ucu (OUT+ ve OUT−) birbirine değdirme.',
+   'Pili yatağına tak, anahtarı aç.',
+   'Multimetre DC 20 V’ta: kırmızı uç OUT+, siyah uç OUT−.',
+   'MT3608’in üstündeki küçük vidayı çevir, ekranda <b>5,0 V</b> görene kadar. İlk turlarda değişmeyebilir, çevirmeye devam et.',
+   'Anahtarı kapat, <b>pili çıkar</b>.'],
+  w: 'Bu ayar yapılmadan karta bağlama. Yeni modül 20 V’un üstünde verebilir ve ESP32’yi yakar.'},
+ {t: 'Sensörleri bölmelerine yerleştir', v: [0.12, 0.25, 1], g: [0, 38, 25], d: 215, lab: 'sens', drop: 'sens', l: [
+   '<b>Sol bölme: Deneyap gaz sensörü.</b> Metal süzgeci sana, beyaz kablo soketi (DENEYAP yazan kenar) yukarı baksın. Sola yakın yapıştır, sağında breadboard’a yer kalsın.',
+   '<b>Sağ bölme, arka duvar: DHT22.</b> Pinleri yukarı, beyaz ızgarası sana baksın. Olabildiğince aşağı yapıştır, üstte soketlere yer kalsın.',
+   '<b>Sağ bölme, sağ duvar: alev sensörü.</b> Duvardaki kızağa yukarıdan aşağı sür. Siyah LED altta; bacaklarını kibarca öne, kapağa doğru bük.',
+   'Alev sensörünün pinlerini bir kez, yavaşça <b>sola yatır</b>. Dik kalırsa soketler tavana değer.'],
+  o: 'Köpük bandı pinlerin arkasına değil, modülün düz yerine koy.'},
+ {t: 'Kabloları arka köşeden aşağı indir', v: [0.25, 0.4, 1], g: [-10, 78, 15], d: 235, lab: 'notch', l: [
+   'Kartı orta bölmenin önünde tut: <b>soketler sana, USB ucu sağa</b>.',
+   'Orta bölmenin tabanında, <b>sol arka köşede</b> bir çentik var. Sensörlere giden kabloları oradan teker teker geçir.',
+   'Breadboard’a giden 4 kablo sol bölmede kalır: kırmızı 3V3, mor GND, mavi, sarı.',
+   'DHT22’nin 3 kablosu ve kahverengi D35, iki alt bölme arasındaki duvarın <b>üst arka köşesindeki</b> açıklıktan sağ bölmeye geçer.',
+   'VIN ve GND’den birer kablo yukarıda kalır, onlar MT3608’e gidecek. Boştaki iki bantlı kabloyu da yukarıda topla.'],
+  o: 'Çentik ve açıklık arkada kalıyor. “Kutuyu saydam yap” düğmesine basıp modeli döndürürsen kabloların yolunu görürsün.',
+  w: 'Kablolar anahtarın bacaklarına değmesin. Bacaklara makaron ya da bant geçir.'},
+ {t: 'DHT22’yi bağla', v: [-0.2, -0.12, 1], g: [6, 48, 14], d: 150, lab: 'dht', l: [
+   'Modülün üstündeki yazıya göre tak, 3D’deki sıraya göre değil: pin sırası modelden modele değişir.',
+   '3V3 kırmızı ➜ <b>+</b>, turuncu D4 ➜ <b>out</b>, siyah GND ➜ <b>−</b>.'], x: () => tbl(['v1', 'd4', 'g1'])},
+ {t: 'Deneyap gaz sensörünü tanı', ph: 5.2, v: [-0.15, -0.1, 1], g: [2000, 96, 8], d: 165, lab: 'den', l: [
+   'Üzerindeki metal sensör yine <b>MQ-2</b>. Kartın adı “Duman Dedektörü”.',
+   'Fark: kartta kendi işlemcisi var. Değeri ESP32’ye <b>I2C</b> ile, sayı olarak yollar. Dirençlere gerek yok.',
+   'Kendi 4’lü kablosunu beyaz sokete tak. Kenarlardaki deliklere lehim yapma.',
+   'Kablonun diğer ucundaki beyaz soketi kes, 4 telin ucunu 5 mm soy ve <b>kalayla</b>. Kalaysız ince tel breadboard’a girmez.'],
+  x: () => '<table class="wt"><tr><th>Tel</th><th>Anlamı</th></tr>' + [[BLK, 'Siyah', 'GND'], [RED, 'Kırmızı', '3,3 V'], [BLU, 'Mavi', 'SDA (veri)'], [YEL, 'Sarı', 'SCL (saat)']].map(q => `<tr><td><span class="sw" style="background:${q[0]}"></span>${q[1]}</td><td>${q[2]}</td></tr>`).join('') + '</table>',
+  o: 'Çantadaki diğer kablolarda renk sırası farklı olabilir. Fotoğraftaki kablon standart sırada: siyah, kırmızı, mavi, sarı.',
+  w: 'Kırmızı teli VIN’e (5 V) bağlama. Kartın çalışma gerilimi 3,3 V, 5 V hem modülü hem ESP32’yi bozabilir.'},
+ {t: 'Breadboard’u masada diz', ph: 5.6, v: [0, -0.3, 1], g: [1000, 97, 6], d: 190, lab: 'bb', l: [
+   'Önceki dizilimi sök: <b>20k dirençler artık yok</b>. Breadboard sadece kablo çoğaltıcı.',
+   'Oluğun aynı tarafında dört sıra kullan: <b>3, 7, 11, 15</b>.',
+   'Her sıraya karttan gelen kabloyu ve Deneyap’ın aynı görevdeki telini tak.',
+   '3. ve 7. sıraya birer kablo daha tak, bunlar alev sensörüne gidecek.'],
+  x: () => '<table class="wt"><tr><th>Sıra</th><th>Karttan</th><th>Deneyap teli</th><th>Ayrıca</th></tr>' + [[RED, '3 (3V3)', 'kırmızı 3V3', 'kırmızı', 'alev VCC'], [PUR, '7 (GND)', 'mor GND', 'siyah', 'alev GND'], [BLU, '11 (SDA)', 'mavi D21', 'mavi', ''], [YEL, '15 (SCL)', 'sarı D19', 'sarı', '']].map(q => `<tr><td><span class="sw" style="background:${q[0]}"></span>${q[1]}</td><td>${q[2]}</td><td>${q[3]}</td><td>${q[4]}</td></tr>`).join('') + '</table>',
+  o: 'Alev sensörünün eksik GND kablosu da böylece çözülüyor. Siyahı daha önce ekleyip çoğalttıysan öyle kalsın, 7. sıradan ayrıca alma.',
+  w: '3. sıraya giren kırmızı, karttaki 3V3’ten gelmeli. Takmadan önce bip modunda 3V3 deliğiyle kontrol et.'},
+ {t: 'Gaz sensörünü kutuda bağla', v: [-0.2, 0.16, 1], g: [-16, 38, 24], d: 165, lab: 'gas', l: [
+   'Breadboard’u sol alt bölmede, <b>iki bölmeyi ayıran duvara</b> dik yapıştır. Kablolu yarısı öne gelsin.',
+   'Deneyap kablosunu sensörün üstündeki beyaz sokete tak.',
+   'Karttan gelen 4 kabloyu sıralarına tak: kırmızı 3, mor 7, mavi 11, sarı 15.',
+   'Süzgeç ısınır. Kablolar ve breadboard süzgece değmesin.'], x: () => tbl(['v2', 'g4', 'sda', 'scl']),
+  w: 'Sensörün ısıtıcısı ESP32’nin 3,3 V regülatöründen epey akım çeker. Masada 10 dakika çalıştır: ESP32 kendini yeniden başlatıyorsa ya da regülatörü dokunulmayacak kadar ısınıyorsa kapat, bana yaz.'},
+ {t: 'Alev sensörünü bağla', v: [-0.45, 0.35, 1], g: [22, 48, 32], d: 150, lab: 'flame', l: [
+   'Breadboard <b>3. sıradan</b> kırmızı ➜ <b>VCC</b>.',
+   'Breadboard <b>7. sıradan</b> siyah ➜ <b>GND</b>.',
+   'Karttan kahverengi D35 ➜ breadboard’da çalışan çıkış (<b>AO</b> ya da <b>DO</b>). Diğeri boş kalır.',
+   'Kablolar ara duvarın üst arka açıklığından geçer.'],
+  x: () => tbl(['a35']),
+  w: 'Alev sensörüne VIN’den gelen kırmızıyı takma. 5 V ile beslenirse çıkışı ESP32’nin pinine fazla gelir.'},
+ {t: 'Karta 5 V hattını bağla', v: [-0.4, 0.45, 1], g: [26, 82, 30], d: 130, lab: 'vin', l: [
+   'Pil çıkarılmış, anahtar kapalı, ESP32 soketten çıkmış olsun.',
+   'VIN kırmızı ➜ MT3608 <b>OUT+</b> (fotoğraftaki kahverengi uç).',
+   'Mor GND ➜ MT3608 <b>OUT−</b> (fotoğraftaki siyah uç).',
+   'İki ucun soketi de dişiyse birbirine girmez: soketleri kes, telleri lehimle, makaron geçir.',
+   'Bip modunda VIN ile GND soket deliklerini ölç. <b>Sürekli ötmemeli.</b>'], x: () => tbl(['p1', 'g3'])},
+ {t: 'Kartı sabitle, ESP32’yi tak', v: [0.3, 0.3, 1], g: [4, 95, 22], d: 190, lab: 'fix', l: [
+   '<b>Kartını kesme.</b> Fotoğrafa göre yaklaşık 49×69 mm; kutudaki kızak 41 mm, içine girmez. Kızağın <b>önüne</b> yapıştıracağız.',
+   'Kalın köpük bandı iki kat yap (yaklaşık 3 mm). Alt kızağın önüne boydan boya, üst kızağın önüne yalnızca iki uca yapıştır.',
+   'Kartı orta bölmenin tabanına dik oturt, banda bastır. Arkadaki lehimler plastiğe dayanıp kartı eğmesin.',
+   'Pili tak, anahtarı aç, VIN–GND deliklerinde <b>4,9–5,1 V</b> ölç. Anahtarı kapat.',
+   'ESP32’yi tak: USB sağda, <b>VIN ve 3V3 ilk delikte</b>.'],
+  o: 'Kodu kutuya koymadan önce yükle. Kart bu konumda öne geldiği için USB kablosu yandaki delikten girmeyebilir. Gerekirse ESP32’yi soketinden çıkarıp yüklersin.',
+  w: 'Anahtar açıkken USB takma.'},
+ {t: 'Dene ve kapat', v: [0.35, 0.2, 1], g: [0, 88, 30], d: 440, lab: '', drop: 'cover', l: [
+   'ESP32’de kod yüklüyken anahtarı aç. Kırmızı LED yanmalı. Gaz sensörünün süzgeci dışında hiçbir parça çok ısınmamalı.',
+   'Gaz sensörü birkaç dakika ısınsın; süzgeci ılık olur, bu normal.',
+   'Alev sensörünü çakmakla 30–50 cm’den dene. Plastiğe alev yaklaştırma.',
+   'Kabloları topla: hiçbiri gaz sensörünün süzgecine ve kapağın kanalına girmesin.',
+   'Kapağı üstten kanala sür, üstteki delikten M3 vidayla kilitle.'],
+  w: 'Koku, duman ya da aşırı ısınma olursa hemen anahtarı kapat ve pili çıkar.'},
+];
+{ let p = 0; for (const s of STEPS) if (s.ph === undefined) s.ph = p++; }
+let step = 0, onStep = () => {};
+const render = () => {
+  const S = STEPS[step], n = STEPS.length;
+  $('steps').innerHTML = STEPS.map((s, k) => `<button data-s="${k}" aria-label="Adım ${k + 1}: ${s.t}" class="${k < step ? 'done' : ''}" ${k === step ? 'aria-current="step"' : ''}>${k + 1}</button>`).join('');
+  $('st').textContent = `${step + 1}. ${S.t}`;
+  $('sl').innerHTML = S.l.map(x => `<li>${x}</li>`).join('');
+  $('sx').innerHTML = (S.x ? S.x() : '') + (S.o ? `<p class="ok"><b>İpucu</b>${S.o}</p>` : '') + (S.w ? `<p class="warn"><b>Dikkat</b>${S.w}</p>` : '');
+  $('prev').disabled = step === 0; $('next').disabled = step === n - 1;
+  onStep();
+};
+const go = k => { step = Math.max(0, Math.min(STEPS.length - 1, k)); render(); };
+$('steps').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) go(+b.dataset.s); });
+$('prev').onclick = () => go(step - 1); $('next').onclick = () => go(step + 1);
+addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(step + 1); else if (e.key === 'ArrowLeft') go(step - 1); });
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const stage = $('stage'), V = (x, y, z) => new THREE.Vector3(x, y, z);
+const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.outputEncoding = THREE.sRGBEncoding;
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 2, 3000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.minDistance = 40; controls.maxDistance = 900;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa8b0, 0.58));
+for (const [x, y, z, k] of [[-120, 260, 300, 0.5], [200, 60, 160, 0.22]]) { const l = new THREE.DirectionalLight(0xffffff, k); l.position.set(x, y, z); scene.add(l); }
+const mat = (c, m = 0, r = 0.6) => new THREE.MeshStandardMaterial({color: c, metalness: m, roughness: r});
+const M = {blk: mat('#23262b'), can: mat('#b9bec3', 0.5, 0.4), sol: mat('#c3cbd2', 0.5, 0.35), gold: mat('#d8b44a', 0.5, 0.4), blue: mat('#1f56b3'), pcb: mat('#1b1e24'), white: mat('#eceae4'), brd: mat('#c9855a', 0, 0.8), foam: mat('#f7e98a', 0, 0.9), hole: mat('#0a0b0c'), tan: mat('#dcc48f')};
+const bx = (g, m, x0, x1, y0, y1, z0, z1) => { const q = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m); q.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); g.add(q); return q; };
+const cy = (g, m, r, len, x, y, z, ax = 'z') => { const q = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 32), m); if (ax === 'z') q.rotation.x = Math.PI / 2; if (ax === 'x') q.rotation.z = Math.PI / 2; q.position.set(x, y, z); g.add(q); return q; };
+const grp = () => { const g = new THREE.Group(); scene.add(g); return g; };
+
+// --- kutu ---
+const GEO = JSON.parse($('geo').textContent);
+const dec = (b, T) => { const s = atob(b), u = new Uint8Array(s.length); for (let k = 0; k < s.length; k++) u[k] = s.charCodeAt(k); return new T(u.buffer); };
+const shell = (d, c) => {
+  let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(dec(d.p, Float32Array), 3)); g.setIndex(new THREE.BufferAttribute(dec(d.i, Uint16Array), 1));
+  g = g.toNonIndexed(); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({color: c, roughness: 0.85, transparent: true, side: THREE.DoubleSide}));
+  m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 30), new THREE.LineBasicMaterial({color: 0x8a3a42, transparent: true, opacity: 0.45}))); scene.add(m); return m;
+};
+const body = shell(GEO.body, '#f3c6c9'), cover = shell(GEO.cover, '#f3c6c9');
+
+// --- kart ---
+const board = grp();
+{
+  bx(board, M.brd, -26.3, 42.7, 70.5, 119.5, BKZ, BF);
+  const hg = new THREE.InstancedMesh(new THREE.CircleGeometry(0.5, 10), M.hole, 26 * 16), o = new THREE.Object3D(); let k = 0;
+  for (let c = -7; c < 19; c++) for (let r = 0; r < 16; r++) { o.position.set(px(c), YT + P - r * P, BF + 0.03); o.updateMatrix(); hg.setMatrixAt(k++, o.matrix); }
+  board.add(hg);
+  for (const y of [YT, YB]) { bx(board, M.blk, px(11) - 1.25, px(0) + 1.25, y - 1.25, y + 1.25, BF, BF + 8.5); for (let i = 0; i < 12; i++) bx(board, M.hole, px(i) - 0.45, px(i) + 0.45, y - 0.45, y + 0.45, BF + 8.5, BF + 8.56); }
+}
+const foam = grp();
+bx(foam, M.foam, -17, 42, 70.8, 74.8, 14, 17); bx(foam, M.foam, 27, 42, 113.5, 117, 14, 17); bx(foam, M.foam, -17.5, -8, 113.5, 117, 14, 17);
+// --- ESP32 ---
+const esp = grp();
+{
+  const z = BF + 11, xm = px(7), y0 = YB - 1.6, y1 = YT + 1.6, yc = (YT + YB) / 2;
+  const cv = document.createElement('canvas'); cv.width = 2060; cv.height = Math.round((y1 - y0) * 40); const c = cv.getContext('2d');
+  c.fillStyle = '#1b1e24'; c.fillRect(0, 0, cv.width, cv.height); c.fillStyle = '#fff'; c.font = '600 46px Segoe UI, Arial'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const T = ['3V3','GND','D15','D2','D4','RX2','TX2','D5','D18','D19','D21','RX0','TX0','D22','D23'], B = ['VIN','GND','D13','D12','D14','D27','D26','D25','D33','D32','D35','D34','VN','VP','EN'];
+  const rot = (t, x, y) => { c.save(); c.translate(x, y); c.rotate(-Math.PI / 2); c.fillText(t, 0, 0); c.restore(); };
+  for (let i = 0; i < 15; i++) { const u = (px(i) - xm + 25.75) * 40; rot(T[i], u, 170); rot(B[i], u, cv.height - 170); }
+  const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 8;
+  const q = new THREE.Mesh(new THREE.BoxGeometry(51.5, y1 - y0, 1.6), [M.pcb, M.pcb, M.pcb, M.pcb, new THREE.MeshStandardMaterial({map: tex, roughness: 0.6}), M.pcb]); q.position.set(xm, yc, z + 0.8); esp.add(q);
+  bx(esp, M.can, xm - 21, xm - 4, yc - 7, yc + 7, z + 1.6, z + 4.6); bx(esp, M.can, xm + 20.5, xm + 26.5, yc - 3.8, yc + 3.8, z + 1.6, z + 4.3);
+  for (const y of [YT, YB]) { bx(esp, M.blk, px(14) - 1.2, px(0) + 1.2, y - 1.2, y + 1.2, z - 2.5, z); for (let i = 0; i < 15; i++) { bx(esp, M.gold, px(i) - 0.3, px(i) + 0.3, y - 0.3, y + 0.3, z - 8, z); bx(esp, M.sol, px(i) - 0.6, px(i) + 0.6, y - 0.6, y + 0.6, z + 1.6, z + 2); } }
+}
+// --- güç ---
+const power = grp(), cell = grp();
+cy(cell, mat('#e8b400', 0, 0.45), 9.2, 65, 0, 140.5, 30, 'x'); cy(cell, M.can, 4, 1.6, -33.2, 140.5, 30, 'x'); cy(cell, M.can, 8, 0.6, 32.7, 140.5, 30, 'x');
+bx(power, M.blk, -37, 37, 129, 131, 20, 40); bx(power, M.blk, -37.5, -35, 129, 148, 20, 40); bx(power, M.blk, 35, 37.5, 129, 148, 20, 40);
+bx(power, M.blue, -42.7, -15, 70.9, 72.5, 26, 43); bx(power, M.can, -42.7, -35.5, 72.5, 75.7, 30, 39); bx(power, M.blk, -30, -25, 72.5, 73.7, 31.5, 37.5);
+for (const z of [27.6, 31, 38, 41.4]) bx(power, M.sol, -17.8, -15.4, 72.5, 72.8, z - 1.1, z + 1.1);
+bx(power, M.blue, 4, 41, 70.9, 72.5, 28, 45); bx(power, M.blk, 9, 19, 72.5, 77.5, 32, 41); bx(power, mat('#2d63d0'), 24, 33, 72.5, 79, 37, 43); cy(power, M.gold, 1.2, 1, 31, 79.4, 40, 'y');
+for (const x of [5.5, 39.5]) for (const z of [30, 43]) bx(power, M.sol, x - 1.2, x + 1.2, 72.5, 72.8, z - 1.2, z + 1.2);
+bx(power, M.can, -43, -30, 86, 99, 32, 40); cy(power, M.can, 3, 10, -50, 92.5, 36, 'x'); { const l = cy(power, M.can, 1.3, 12, -60, 94, 36, 'x'); l.rotation.z = Math.PI / 2 - 0.25; }
+for (const y of [89, 92.5, 96]) bx(power, M.sol, -30, -27, y - 0.5, y + 0.5, 34.5, 36.5);
+// --- sensörler ---
+const pinUp = (g, x, y, z) => bx(g, M.gold, x - 0.3, x + 0.3, y, y + 7, z - 0.3, z + 0.3);
+const dht = grp(), mq = grp(), fl = grp();
+bx(dht, mat('#1b2026'), 14, 29, 9, 47, 11, 12.6); bx(dht, M.white, 14.2, 28.8, 13, 38, 12.6, 20.3); for (let k = 0; k < 5; k++) bx(dht, mat('#8f8d86'), 16, 27, 17 + k * 4, 18.6 + k * 4, 20.2, 20.5);
+bx(dht, M.blk, 17.6, 25.4, 45.2, 47.7, 10.6, 13.2); for (const x of [18.96, 21.5, 24.04]) pinUp(dht, x, 46, DZ);
+bx(dht, M.foam, 15, 28, 18, 32, 6, 11);
+bx(fl, M.blue, 37.4, 39, 18, 54, 35, 52); bx(fl, mat('#2d63d0'), 31, 37.4, 39, 46, 38.5, 45.5); bx(fl, M.blk, 35.8, 37.4, 31, 37, 39, 48); bx(fl, M.blk, 35, 37.6, 51.5, 54, 37, 50);
+for (const z of [40, 43.8, 47.6]) { bx(fl, M.gold, 37.9, 38.5, 54, 57.3, z - 0.3, z + 0.3); bx(fl, M.gold, 31, 38.5, 56.7, 57.3, z - 0.3, z + 0.3); }
+bx(fl, M.can, 35, 35.6, 13, 18, 41.6, 42.2); bx(fl, M.can, 35, 35.6, 12.7, 13.3, 41.6, 44); cy(fl, mat('#101114', 0, 0.3), 2.5, 9, 35, 13, 48);
+// Deneyap Duman Dedektörü (25,4 x 38,1 mm), yerel merkez kartın ortası, beyaz soket üstte
+const makeGas = () => {
+  const g = new THREE.Group(), cv = document.createElement('canvas'); cv.width = 508; cv.height = 762; const c = cv.getContext('2d');
+  c.fillStyle = '#d8202f'; c.fillRect(0, 0, 508, 762); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '800 62px Segoe UI, Arial'; c.fillText('DENEYAP', 254, 118); c.font = '500 30px Segoe UI, Arial'; c.fillText('Duman Dedektörü', 254, 735);
+  c.fillStyle = '#2a0508'; for (const [x, y] of [[40, 60], [468, 722]]) { c.beginPath(); c.arc(x, y, 22, 0, 7); c.fill(); }
+  const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 8; const r = mat('#b81c29');
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(25.4, 38.1, 1.6), [r, r, r, r, new THREE.MeshStandardMaterial({map: tex, roughness: 0.55}), r]));
+  cy(g, M.can, 10, 2, 0, -2.5, 1.8); cy(g, mat('#9aa1a7', 0.6, 0.5), 8.8, 13, 0, -2.5, 9.3); cy(g, mat('#7d858c', 0.5, 0.7), 7, 1.6, 0, -2.5, 16.4);
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) cy(g, M.sol, 0.85, 0.5, s * 11.4, -7.5 + i * P, 1);
+  bx(g, M.white, -11, -7.6, 8.6, 12, 0.8, 2.4); cy(g, M.sol, 1, 0.3, -9.3, 10.3, 2.5);
+  bx(g, M.white, -3, 3, 15.6, 19.4, 0.8, 3.7);
+  return g;
+};
+{ const g = makeGas(); g.position.set(-24.3, 32, 11.8); mq.add(g); bx(mq, M.foam, -32, -17, 20, 42, 6, 11); }
+const benchG = makeGas(); benchG.position.set(2000, 80, 0); scene.add(benchG);
+// mini breadboard: yerel x sıralar boyunca, y oluğa dik, z yüzeyden dışarı
+const makeBB = () => {
+  const g = new THREE.Group(), hx = r => (r - 9) * P, hy = k => (k + 1.5) * P, T = 8.5;
+  const cv = document.createElement('canvas'); cv.width = 940; cv.height = 700; const c = cv.getContext('2d'), U = x => (x + 23.5) * 20, Q = y => (17.5 - y) * 20;
+  c.fillStyle = '#f4f3ee'; c.fillRect(0, 0, 940, 700); c.fillStyle = '#d3d1c8'; c.fillRect(0, Q(1.5), 940, 60);
+  [[3, '#e0485a'], [7, '#8a63d8'], [11, '#4c86e8'], [15, '#f2c400']].forEach(([r, col]) => { c.fillStyle = col; c.fillRect(U(hx(r)) - 20, Q(hy(4)) - 22, 40, Q(hy(0)) - Q(hy(4)) + 44); });
+  c.fillStyle = '#2b2b2b'; for (let r = 1; r < 18; r++) for (let k = 0; k < 5; k++) for (const s of [1, -1]) c.fillRect(U(hx(r)) - 10, Q(s * hy(k)) - 10, 20, 20);
+  c.fillStyle = '#06222e'; c.font = '700 40px Segoe UI, Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const r of [1, 3, 7, 11, 15]) { c.fillText(r, U(hx(r)), 30); c.fillText(r, U(hx(r)), 672); }
+  const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 8; const side = mat('#e6e4dc');
+  const q = new THREE.Mesh(new THREE.BoxGeometry(47, 35, T), [side, side, side, side, new THREE.MeshStandardMaterial({map: tex, roughness: 0.8}), side]); q.position.z = T / 2; g.add(q);
+  return g;
+};
+const bbBox = makeBB(); bbBox.matrixAutoUpdate = false; bbBox.matrix.makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0)).setPosition(-1.25, 31.5, 27.5); scene.add(bbBox);
+const bench = makeBB(); bench.position.set(1000, 80, 0); scene.add(bench);
+
+// --- kablolar ---
+const tube = (pts, c, r = 0.75, rad = 3) => {
+  const path = new THREE.CurvePath(); pts = pts.map(p => V(...p)); let a = pts[0];
+  for (let i = 1; i < pts.length - 1; i++) { const b = pts[i], n = pts[i + 1], t = Math.min(rad, b.distanceTo(a) / 2.1, b.distanceTo(n) / 2.1), p1 = b.clone().add(a.clone().sub(b).setLength(t)), p2 = b.clone().add(n.clone().sub(b).setLength(t)); path.add(new THREE.LineCurve3(a, p1)); path.add(new THREE.QuadraticBezierCurve3(p1, b, p2)); a = p2; }
+  path.add(new THREE.LineCurve3(a, pts[pts.length - 1]));
+  const m = new THREE.Mesh(new THREE.TubeGeometry(path, 220, r, 9, false), new THREE.MeshStandardMaterial({color: c, roughness: 0.45, transparent: true})); m.userData.n = m.geometry.index.count; return m;
+};
+const dup = (g, p, d) => { const q = new THREE.Mesh(new THREE.BoxGeometry(2.45, 14, 2.45), M.blk); q.quaternion.setFromUnitVectors(V(0, 1, 0), V(...d).normalize()); q.position.copy(V(...p)).addScaledVector(V(...d).normalize(), 7); g.add(q); };
+const collar = (g, p, ax) => cy(g, M.white, 1.05, 2.2, ...p, ax);
+let k0 = 0;
+for (const id in W) {
+  const w = W[id], x = px(w.i), [nx, nz] = w.n, lx = -30 - (k0 % 3) * 0.6, top = w.y > 100 ? 102 + (k0 % 4) * 2 : 84 + (k0 % 4) * 2; k0++;
+  const head = [[x, w.y, BF], [x, w.y, w.z], [lx, w.y, w.z], [nx, top, nz]];
+  w.full = grp(); w.ft = tube(head.concat(w.end), w.c); w.full.add(w.ft);
+  const e = w.end[w.end.length - 1];
+  dup(w.full, e, w.dd || (w.s === 7 ? [1, 0, 0] : [0, -1, 0]));
+  if (w.band) collar(w.full, w.s === 7 ? [19.5, 57, 47.6] : [e[0], e[1] + 1.4, e[2]], w.s === 7 ? 'x' : 'y');
+  const fan = [nx + (k0 - 4) * 1.6, 44 - (k0 % 3) * 5, nz + 10 + (k0 % 2) * 8];
+  w.hang = grp(); w.ht = tube(head.concat([[nx, 64, nz], fan]), w.c); w.hang.add(w.ht); dup(w.hang, fan, [0, -1, 0]); if (w.band) collar(w.hang, [fan[0], fan[1] + 1.2, fan[2]], 'y');
+}
+const ALL = {...W, ...PW, ...OLD};
+PW.p1.y = PW.g3.y = YB - P; PW.p1.z = 27; PW.g3.z = 25;
+const EY = {v1: 145, g1: 138, d4: 131, scl: 124, sda: 117, v2: 107, p2: 98, g4: 91, a34: 80, a35: 73, g3: 66, p1: 59}, EZ = {v1: 29, g1: 27, d4: 25, scl: 23, sda: 21, v2: 22, p2: 25, g4: 22, a34: 21, a35: 23};
+for (const id in EY) { const w = ALL[id], x = px(w.i), z = EZ[id] || w.z; w.stub = grp(); w.stub.add(tube([[x, w.y, BF], [x, w.y, z], [-27, w.y, z], [-36, EY[id], z], [-46, EY[id], z]], w.c)); if (w.band) collar(w.stub, [-44, EY[id], z], 'x'); }
+for (const w of X) { w.g = grp(); w.t = tube(w.p, w.c, w.ek ? 0.65 : 0.75); w.g.add(w.t); if (w.dup) dup(w.g, w.p[w.p.length - 1], w.dup); if (w.d0) dup(w.g, w.p[0], w.d0); }
+{ const B = (r, k, c, ex, ey, thin) => { const x = (r - 9) * P, y = (k + 1.5) * P; if (!thin) dup(bench, [x, y, 8.5], [0, 0, 1]); bench.add(tube(thin ? [[x, y, 8], [x, y, 13], [x + 1.5, y - 10, 15], [ex, ey, 9]] : [[x, y, 22.5], [x, y, 27], [ex, 24, 27], [ex, 34, 20]], c, thin ? 0.55 : 0.75)); };
+  [[3, RED, -22], [7, PUR, -8], [11, BLU, 8], [15, YEL, 20]].forEach(([r, c, ex]) => B(r, 4, c, ex)); B(3, 3, RED, -33); B(7, 3, BLK, 0);
+  [[3, RED], [7, BLK], [11, BLU], [15, YEL]].forEach(([r, c], j) => B(r, 1, c, (r - 9) * P + 1.5, -25, 1));
+  [BLK, RED, BLU, YEL].forEach((c, j) => benchG.add(tube([[-1.5 + j, 18.5, 2.2], [-1.5 + j, 24, 2.2], [-4.5 + j * 3, 30, 2.2], [-4.5 + j * 3, 36, 2.2]], c, 0.5))); }
+const sh = grp(); cy(sh, M.blk, 1.5, 8, 38, 80.5, 24, 'x'); cy(sh, M.blk, 1.5, 8, 31, 78, 36, 'x');
+
+// --- etiketler ---
+const labels = $('labels'), lineG = grp(); let labs = [], labOn = true;
+const addLab = (t, at, from, c) => { const el = document.createElement('div'); el.className = 'lb'; el.textContent = t; if (c) el.style.setProperty('--c', c); labels.appendChild(el); labs.push({el, v: V(...at)}); if (from) { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(...from), V(...at)]), new THREE.LineBasicMaterial({color: 0x06222e, depthTest: false, transparent: true})); l.renderOrder = 9; lineG.add(l); } };
+const L = {
+  board() { for (const id in EY) { if (id === 'sda' || id === 'scl') continue; const w = ALL[id]; addLab(`${w.pin} ➜ ${w.to}`, [-66, EY[id], 22], null, w.c); } addLab('3V3', [px(0) + 5, 127, 27], [px(0), YT, 27], RED); addLab('VIN', [px(0) + 5, 65, 27], [px(0), YB, 27], RED); addLab('USB bu tarafa gelecek', [36, 100, 22]); addLab('D4', [px(4), 127, 27], [px(4), YT, 27], ORG); addLab('D34', [px(11) - 4, 66, 27], [px(11), YB, 27], ORG); addLab('D35', [px(10) + 7, 66, 27], [px(10), YB, 27], BRN); },
+  yeni() { for (const id of ['sda', 'scl']) { const w = ALL[id]; addLab(`${w.pin} ➜ ${w.to}`, [-66, EY[id], 22], null, w.c); } addLab('11. pin: D21', [px(10) - 17, 131, 27], [px(10), YT, 27], BLU); addLab('10. pin: D19', [px(9) + 5, 137, 27], [px(9), YT, 27], YEL); addLab('1. pin: 3V3', [px(0) + 5, 131, 27], [px(0), YT, 27], RED); addLab('USB tarafı', [36, 100, 22]); },
+  power() { addLab('Pil (yatağında)', [0, 141, 42]); addLab('Anahtar', [-58, 104, 40], [-40, 96, 40]); addLab('TP4056 (şarj)', [-34, 60, 52], [-30, 72, 43]); addLab('MT3608 (5 V)', [14, 60, 52], [14, 73, 45]); addLab('OUT+ ucu', [54, 92, 50], [34, 79, 55], BRN); addLab('OUT− ucu', [50, 66, 58], [28, 76, 60], BLK); addLab('Pil kabloları buradan iner', [-30, 119, 24], [-36, 124, 21], GRN); },
+  mt() { addLab('Ayar vidası', [31, 94, 40], [31, 80, 40]); addLab('OUT+ (kırmızı uç)', [46, 88, 44], [34, 79, 56], BRN); addLab('OUT− (siyah uç)', [34, 66, 64], [28, 76, 62], BLK); addLab('IN+ / IN−', [-4, 66, 48], [5.5, 72.6, 43]); },
+  sens() { addLab('Deneyap gaz sensörü', [-24, 6, 30], [-24, 15, 14]); addLab('Beyaz soket yukarıda', [-30, 63, 22], [-24.3, 51, 15]); addLab('DHT22', [19, 4, 30], [21, 13, 20]); addLab('Alev sensörü (kızakta)', [58, 46, 46], [38, 44, 46]); addLab('Alev LED’i öne bakar', [52, 4, 54], [35, 12.5, 52]); addLab('Pinler sola yatık', [40, 72, 50], [34, 57.5, 44]); },
+  notch() { addLab('Sol arka köşedeki çentik', [-60, 78, 12], [-38, 70, 10]); addLab('Sağ bölmeye geçiş açıklığı', [26, 60, 20], [0, 64, 10]); addLab('USB ucu sağda', [52, 100, 22]); addLab('Üstte 3V3 sırası', [10, 124, 24]); addLab('Altta VIN sırası', [10, 79, 24]); },
+  dht() { addLab('+', [13, 55, 14], [18.9, 55, 13], RED); addLab('out', [21.5, 41, 22], [21.5, 49, 13], ORG); addLab('−', [30, 55, 14], [24, 55, 13], BLK); addLab('Kablolar açıklıktan geçer', [-14, 54, 14], [0, 64, 11]); },
+  flame() { addLab('VCC (3. sıradan)', [8, 50, 54], [24, 57, 48], RED); addLab('D35 ➜ AO / DO', [22, 72, 36], [26, 58, 40], BRN); addLab('GND (7. sıradan)', [0, 64, 50], [22, 57, 44], BLK); },
+  den() { const B = (x, y, z) => [2000 + x, 80 + y, z]; [['Siyah: GND', -24, 35, BLK], ['Kırmızı: 3,3 V', -20, 41.5, RED], ['Mavi: SDA', 18, 41.5, BLU], ['Sarı: SCL', 22, 35, YEL]].forEach(([t, x, y, c], j) => addLab(t, B(x, y, 4), B(-4.5 + j * 3, 35, 2.5), c)); addLab('Beyaz soket', B(25, 22, 4), B(2.5, 18, 4)); addLab('MQ-2 sensörü', B(-30, -4, 14), B(-8, -3, 14)); addLab('Ayar vidası', B(-27, 11, 4), B(-9.3, 10.3, 2.6)); addLab('Bu delikler boş kalır', B(30, -8, 4), B(11.4, -3, 1.4)); },
+  bb() { const B = (x, y, z) => [1000 + x, 80 + y, z], hx = r => (r - 9) * P; [['3V3', -22, RED, 41], ['Mor GND', -8, PUR, 36], ['Mavi D21', 8, BLU, 41], ['Sarı D19', 20, YEL, 36]].forEach(([t, x, c, y]) => addLab(t, B(x, y, 20), null, c)); addLab('Alev VCC', B(-38, 34, 20), null, RED); addLab('Alev GND', B(1, 29, 24), null, BLK); [[3, 'Kırmızı', RED], [7, 'Siyah', BLK], [11, 'Mavi', BLU], [15, 'Sarı', YEL]].forEach(([r, t, c]) => addLab(r + '. sıra', B(hx(r), 0, 9), null, c)); addLab('Deneyap kablosu: kırmızı, siyah, mavi, sarı', B(0, -29, 9)); },
+  gas() { addLab('Deneyap gaz sensörü', [-24, 5, 30], [-24, 14, 13]); addLab('Kablo soketi', [-46, 54, 18], [-27, 51, 14]); [[3, '3V3', RED], [7, 'GND', PUR], [11, 'SDA (D21)', BLU], [15, 'SCL (D19)', YEL]].forEach(([r, t, c]) => addLab(r + '. sıra: ' + t, [14, BY(r), 44], [-5, BY(r), BZ(4)], c)); addLab('Mini breadboard', [6, 60, 36], [-5, 54, 38]); },
+  vin() { addLab('VIN + OUT+', [52, 92, 24], [39, 81, 25], RED); addLab('GND + OUT−', [30, 66, 48], [32, 77.5, 37], PUR); addLab('VIN', [px(0) + 4, 95, 28], [px(0), YB, 27], RED); addLab('GND', [px(1) - 7, 95, 28], [px(1), YB, 27], PUR); },
+  fix() { addLab('Köpük bant', [-34, 122, 20], [-16, 116, 17]); addLab('Köpük bant (altta boydan boya)', [0, 62, 30], [-10, 72, 17]); addLab('USB sağda', [52, 100, 34], [32, 100, 33]); addLab('3V3 ilk delikte', [34, 124, 32], [px(0), YT, 31], RED); addLab('VIN ilk delikte', [42, 80, 40], [px(0), YB, 31], RED); },
+};
+// --- durum ---
+let anim = null, target = V(0, 80, 0), t0 = 0, ghost = false, grow = [];
+const view = (dir, g, d) => { target = V(...g); const k = stage.clientWidth / stage.clientHeight < 1 ? 1.35 : 1, to = V(...dir).normalize().multiplyScalar(d * k).add(target); if (reduce || Math.abs(target.x - controls.target.x) > 500) { camera.position.copy(to); controls.target.copy(target); anim = null; } else anim = {from: camera.position.clone(), to, ft: controls.target.clone(), t0: performance.now()}; };
+const stepView = () => view(STEPS[step].v, STEPS[step].g, STEPS[step].d);
+const setGhost = () => { for (const m of [body, cover]) { m.material.opacity = ghost ? 0.18 : 1; m.material.depthWrite = !ghost; } $('t-body').setAttribute('aria-pressed', String(ghost)); };
+onStep = () => {
+  t0 = performance.now(); grow = []; const S = STEPS[step], ph = S.ph; bench.visible = ph === 5.6; benchG.visible = ph === 5.2;
+  body.visible = ph >= 1; cover.visible = ph === 10; power.visible = ph >= 1; cell.visible = ph >= 1 && (ph < 3 || ph > 8);
+  board.visible = ph < 1 || ph >= 4; foam.visible = ph >= 9; esp.visible = ph >= 9;
+  dht.visible = mq.visible = fl.visible = ph >= 3; bbBox.visible = ph >= 6; sh.visible = ph >= 8;
+  const put = (t, now) => { t.material.opacity = now || ph >= 9 ? 1 : 0.38; t.material.depthWrite = t.material.opacity === 1; t.geometry.setDrawRange(0, Infinity); if (now && !reduce) grow.push(t); };
+  for (const id in ALL) { const nw = id === 'sda' || id === 'scl', s = ALL[id].stub; s.visible = ph === 0 ? !nw : ph === 0.5; s.children[0].material.opacity = ph === 0.5 && !nw ? 0.2 : 1; }
+  for (const id in W) { const w = W[id]; w.full.visible = ph >= w.s; w.hang.visible = ph >= 4 && ph < w.s; put(w.ft, ph === w.s); put(w.ht, ph === 4); }
+  for (const w of X) { w.g.visible = ph >= w.s && !(w.u && ph >= w.u); put(w.t, ph === w.s || (ph === 2 && w.u)); }
+  labels.innerHTML = ''; labs = []; lineG.clear(); if (L[S.lab]) L[S.lab](); lineG.visible = labOn; labels.style.display = labOn ? '' : 'none';
+  setGhost(); stepView();
+};
+$('v-step').onclick = stepView; $('v-front').onclick = () => STEPS[step].g[0] > 500 ? view([0, 0, 1], STEPS[step].g, STEPS[step].d) : view([0, 0, 1], [0, 80, 20], 380);
+$('t-body').onclick = () => { ghost = !ghost; setGhost(); };
+$('t-lab').onclick = () => { labOn = !labOn; $('t-lab').setAttribute('aria-pressed', String(labOn)); lineG.visible = labOn; labels.style.display = labOn ? '' : 'none'; };
+const resize = () => { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+new ResizeObserver(resize).observe(stage); resize(); camera.position.set(60, 140, 380); controls.target.set(0, 80, 20); render();
+const ease = t => t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2, pv = V(0, 0, 0), cl = t => Math.min(1, Math.max(0, t));
+const loop = now => {
+  if (anim) { const t = cl((now - anim.t0) / 900), k = ease(t); camera.position.lerpVectors(anim.from, anim.to, k); controls.target.lerpVectors(anim.ft, target, k); if (t === 1) anim = null; }
+  const el = reduce ? 99 : (now - t0) / 1000;
+  for (const t of grow) t.geometry.setDrawRange(0, Math.floor(t.userData.n * ease(cl((el - 0.6) / 1.8)) / 54) * 54);
+  const drop = STEPS[step].drop, f = a => 1 - ease(cl(el - a));
+  mq.position.z = drop === 'sens' ? 80 * f(0.4) : 0; dht.position.z = drop === 'sens' ? 80 * f(1.2) : 0; fl.position.z = drop === 'sens' ? 60 * f(2) : 0; fl.position.y = drop === 'sens' ? 12 * f(2.9) : 0;
+  esp.position.z = STEPS[step].ph === 9 ? 50 * f(1) : 0; cover.position.y = drop === 'cover' ? 175 * (1 - ease(cl((el - 1.5) / 2.5))) : 0;
+  controls.update(); renderer.render(scene, camera);
+  const w = stage.clientWidth, h = stage.clientHeight;
+  for (const b of labs) { pv.copy(b.v).project(camera); const ow = b.el.offsetWidth / 2 + 6; b.el.style.left = Math.min(w - ow, Math.max(ow, (pv.x + 1) / 2 * w)) + 'px'; b.el.style.top = ((1 - pv.y) / 2 * h) + 'px'; }
+  requestAnimationFrame(loop);
+};
+requestAnimationFrame(loop);
+window.__go = go;
+}
+</script>
+</body>
+</html>

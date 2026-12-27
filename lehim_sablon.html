@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lehim Rehberi</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--panel:light-dark(#f6fbfd,#0b2d3a);--stage:light-dark(#eef8fb,#e3eef2);--ink:light-dark(#06222e,#e2f1f6);--mute:light-dark(#3f5f6b,#9cbcc7);--line:light-dark(#b9d7e1,#1d4656);--acc:#ff2e7e;--warn:light-dark(#fff1d6,#3a2c10);--warnink:light-dark(#6b4500,#f6d58e);--ok:light-dark(#dcf3e4,#123a26);--okink:light-dark(#0f5a30,#a5e3bf)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,"Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1320px;margin:0 auto;padding:18px max(2vw,14px)}
+h1{font-size:clamp(26px,3vw,36px);line-height:1.1;margin:0 0 14px}
+h2{font-size:23px;line-height:1.2;margin:0 0 10px}
+.main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:18px;align-items:start}
+.stage{position:relative;background:var(--stage);border:1px solid var(--line);border-radius:14px;overflow:hidden;height:clamp(440px,80vh,800px)}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.bar{position:absolute;left:12px;right:12px;top:12px;display:flex;flex-wrap:wrap;gap:8px;z-index:3;pointer-events:none}
+.bar>*{pointer-events:auto}
+.chip{font:500 14px/1 inherit;font-family:inherit;min-height:38px;padding:0 14px;border-radius:20px;border:1px solid #b9d7e1;background:#f6fbfd;color:#06222e;cursor:pointer}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.side{position:absolute;right:12px;bottom:12px;z-index:3;font-weight:600;font-size:14px;color:#fff;background:#06222e;padding:7px 12px;border-radius:8px}
+.hint{position:absolute;left:12px;bottom:12px;z-index:3;font-size:13px;color:#3f5f6b;background:#f6fbfdcc;padding:6px 10px;border-radius:8px}
+#labels{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+.lb{position:absolute;transform:translate(-50%,-50%);background:#06222e;color:#fff;font-weight:600;font-size:12px;line-height:1.2;padding:4px 7px;border-radius:6px;white-space:nowrap;border-left:4px solid var(--c,#ff2e7e)}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.steps button{font:600 14px/1 inherit;font-family:inherit;min-width:38px;min-height:38px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.steps button.done{background:color-mix(in srgb,var(--ink) 12%,transparent)}
+.steps button[aria-current=step]{background:var(--ink);color:var(--panel)}
+aside ol{margin:0 0 12px;padding-left:22px}
+aside li{margin:7px 0}
+.warn,.ok{border-radius:10px;padding:10px 12px;font-size:15px;margin:0 0 12px}
+.warn{background:var(--warn);color:var(--warnink)}
+.ok{background:var(--ok);color:var(--okink)}
+.warn b,.ok b{display:block}
+.wt{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:12px}
+.wt th{text-align:left;color:var(--mute);font-weight:600;padding:4px}
+.wt td{border-top:1px solid var(--line);padding:6px 4px}
+.sw{display:inline-block;width:20px;height:8px;border-radius:4px;margin-right:6px;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent)}
+.nav{display:flex;gap:10px}
+.nav button{flex:1;font:600 15px/1 inherit;font-family:inherit;min-height:46px;border-radius:12px;border:1px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.nav .go{background:var(--ink);color:var(--panel)}
+.nav button:disabled{opacity:.35;cursor:default}
+.joints{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px;text-align:center;font-size:13px;line-height:1.3}
+.joints svg{width:100%;background:#eef8fb;border-radius:8px;display:block;margin-bottom:4px}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.stage{height:430px}.hint{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>ESP32 ve pertinaks lehim rehberi</h1>
+<div class="main">
+  <div class="stage" id="stage">
+    <div id="labels"></div>
+    <div class="bar">
+      <button class="chip" id="v-front">Ön yüz</button>
+      <button class="chip" id="v-back">Arka yüz (lehim)</button>
+      <button class="chip" id="v-step">Adım görünümü</button>
+    </div>
+    <div class="hint">Sürükle: döndür · tekerlek: yakınlaş · ← → adım</div>
+    <div class="side" id="side"></div>
+  </div>
+  <aside>
+    <div class="steps" id="steps"></div>
+    <h2 id="st"></h2>
+    <ol id="sl"></ol>
+    <div id="sx"></div>
+    <div class="nav"><button id="prev">← Geri</button><button id="next" class="go">İleri →</button></div>
+  </aside>
+</div>
+</div>
+<script>/*__THREE__*/</script>
+<script>/*__ORBIT__*/</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const P = 2.54, N = 15, H = 12;   // N: ESP32 sırasındaki pin, H: dişi soketteki delik
+// Ön yüzden bakış: x sağa (USB tarafı), y yukarı (3V3 sırası), z bileşen yüzü.
+const X = c => (9.5 - c) * P, Y = r => (r - 6.5) * P;
+const C0 = 2, RB = 2, RT = 12;                       // ilk pin sütunu, alt / üst header satırı
+const FR = 0.8, BK = -0.8;                           // pertinaks yüzleri
+const TOP = ['3V3','GND','D15','D2','D4','RX2','TX2','D5','D18','D19','D21','RX0','TX0','D22','D23'];
+const BOT = ['VIN','GND','D13','D12','D14','D27','D26','D25','D33','D32','D35','D34','VN','VP','EN'];
+// kablolar: sıra, pin no, dış/iç delik, yükseklik şeridi, uç y'si, renk
+const WIRES = [
+  {id:'d4',  row:'T', i:4,  out:1, z:2.6, ey:17, c:'#f2c400', cn:'Sarı',    pin:'D4',  to:'DHT22 out'},
+  {id:'g1',  row:'T', i:1,  out:1, z:4.3, ey:23, c:'#25272b', cn:'Siyah',   pin:'GND', to:'DHT22 −'},
+  {id:'v1',  row:'T', i:0,  out:1, z:6.0, ey:29, c:'#f28c28', cn:'Turuncu', pin:'3V3', to:'DHT22 +'},
+  {id:'g2',  row:'T', i:1,  out:0, z:2.6, ey:11,  c:'#25272b', cn:'Siyah',   pin:'GND', to:'Alev GND'},
+  {id:'v2',  row:'T', i:0,  out:0, z:4.3, ey:5,  c:'#f28c28', cn:'Turuncu', pin:'3V3', to:'Alev VCC'},
+  {id:'a34', row:'B', i:11, out:1, z:2.6, ey:-13, c:'#24a35a', cn:'Yeşil',  pin:'D34', to:'Dirençlerin orta noktası'},
+  {id:'a35', row:'B', i:10, out:1, z:4.3, ey:-19, c:'#2f6fde', cn:'Mavi',   pin:'D35', to:'Alev çıkışı (AO/DO)'},
+  {id:'g3',  row:'B', i:1,  out:1, z:6.0, ey:-25, c:'#25272b', cn:'Siyah',  pin:'GND', to:'MT3608 OUT−'},
+  {id:'p1',  row:'B', i:0,  out:1, z:7.7, ey:-31, c:'#d7263d', cn:'Kırmızı',pin:'VIN', to:'MT3608 OUT+'},
+  {id:'g4',  row:'B', i:1,  out:0, z:2.6, ey:-7, c:'#25272b', cn:'Siyah',   pin:'GND', to:'MQ-2 GND ve direnç'},
+  {id:'p2',  row:'B', i:0,  out:0, z:4.3, ey:-1,  c:'#d7263d', cn:'Kırmızı', pin:'VIN', to:'MQ-2 VCC'},
+];
+const rowOf = w => w.row === 'T' ? RT : RB;
+const holeOf = w => w.row === 'T' ? (w.out ? RT + 1 : RT - 1) : (w.out ? RB - 1 : RB + 1);
+const joint = (kind) => {
+  const pad = '<rect x="0" y="62" width="90" height="10" fill="#c79a5b"/><rect x="18" y="58" width="24" height="5" fill="#d98b3a"/><rect x="50" y="58" width="24" height="5" fill="#d98b3a"/>';
+  const pins = '<rect x="27" y="18" width="6" height="62" fill="#d8b44a"/><rect x="59" y="18" width="6" height="62" fill="#d8b44a"/>';
+  const s = {good:'<path d="M18 58Q28 52 28 30H32Q32 52 42 58ZM50 58Q60 52 60 30H64Q64 52 74 58Z" fill="#aab4bd"/>',
+    cold:'<circle cx="30" cy="42" r="12" fill="#8e979e"/><circle cx="62" cy="40" r="11" fill="#8e979e"/>',
+    bridge:'<path d="M18 58Q26 50 28 34Q46 44 64 34Q66 50 74 58Z" fill="#aab4bd"/>'}[kind];
+  return `<svg viewBox="0 0 90 84" aria-hidden="true">${pad}${pins}${s}</svg>`;
+};
+const QUALITY = `<div class="joints"><div>${joint('good')}<b>Doğru</b><br>Parlak koni</div><div>${joint('cold')}<b>Soğuk</b><br>Top gibi durmuş, yeniden ısıt</div><div>${joint('bridge')}<b>Köprü</b><br>İki pin birleşmiş, ayır</div></div>`;
+const table = ids => `<table class="wt"><tr><th>Pin</th><th>Delik</th><th>Nereye</th></tr>${ids.map(id => { const w = WIRES.find(q => q.id === id); return `<tr><td><span class="sw" style="background:${w.c}"></span>${w.pin}</td><td>${w.out ? 'dış' : 'iç'}</td><td>${w.to}</td></tr>`; }).join('')}</table>`;
+const TW = ['v1','v2','g1','g2','d4'], BW = ['p1','p2','g3','g4','a35','a34'];
+const FV = [-0.25,-0.55,1], BV = [0.12,-0.3,-1];
+const STEPS = [
+ {t:'Parçaları tanı', v:[-0.2,-1,0.75], g:[2,0,22], d:205, hd:16, esp:38, lab:'parts', l:[
+   '<b>Pertinaks:</b> delikli kart, 4×6 cm. Bir yüzünde her deliğin çevresinde bakır halka var. O yüz <b>arka yüz</b>; lehim hep oraya yapılır.',
+   '<b>Dişi header:</b> siyah plastik soket. İki tane <b>12’li, tek sıralı</b>. ESP32 buna takılır, lehimlenmez.',
+   '<b>ESP32:</b> 30 pinli kartın.',
+   '<b>Aletler:</b> havya (60/40 lehimle 330–350 °C), 0,8 mm lehim teli, yan keski, ıslak sünger, multimetre.'],
+  w:'Bakırlar tek tek halka değil de uzun şeritse bu karta yapma: şerit yandaki pinleri birbirine bağlar. Havalandırılan yerde çalış, gözlük tak, havyayı hep standına koy.'},
+ {t:'Soketleri ESP32’nin ayaklarına tak', v:[-0.2,-1.1,0.5], g:[2,0,20], d:150, hd:13, esp:13, lab:'hdr', l:[
+   'ESP32’nin USB kablosunu çıkar.',
+   'Soketi <b>USB tarafındaki ilk pinden</b> başlat: üst sırada 3V3, alt sırada VIN ilk deliğe girsin.',
+   'Sonuna kadar bastır. Altta son delik <b>D34</b>, üstte <b>RX0</b> olmalı.',
+   'Diğer uçta her sırada 3 pin boşta kalır: VN, VP, EN ve TX0, D22, D23. Bunları kullanmıyoruz.',
+   'Soketlerin ince metal bacakları aşağı bakmalı.'],
+  o:'ESP32 burada kalıp görevi görüyor: iki soketin arası kendiliğinden doğru olur.',
+  w:'Bir pin bile kayarsa D34 soketin dışında kalır ve MQ-2 okunmaz. Boştaki 6 pini kesme; uçlarına makaron ya da bant geçir.'},
+ {t:'Deliklere oturt', v:[-0.2,-0.8,1], g:[0,0,6], d:150, hd:0, esp:0, drop:1, lab:'place', l:[
+   'Pertinaksı <b>bakırsız yüzü sana</b> bakacak şekilde, uzun kenarı yatay koy.',
+   'Soket bacaklarını deliklere geçir. USB sağda, VIN sırası altta olsun.',
+   'USB ucu sağ kenara yakın dursun (2–3 mm içeride) ama dışarı taşmasın.',
+   'Soketlerin <b>dışında</b>, hem üstte hem altta, en az bir sıra boş delik kalsın. Kablolar oraya girecek.',
+   'Kartın sağ kenarına kalemle “USB” yaz.'],
+  w:'Kart her markada biraz farklı. Delik sayın şekildekinden farklıysa önemli olan iki yanda boş sıra kalması.'},
+ {t:'Ters çevir, dört köşeyi tuttur', v:BV, g:[0,0,0], d:125, hd:0, esp:0, solder:'corner', lab:'corner', l:[
+   'Hepsini birlikte tutup ters çevir. ESP32 altta, kart üstünde dursun.',
+   'Havyayı <b>hem bacağa hem bakır halkaya</b> değdir, 2 saniye bekle.',
+   'Lehim telini havyaya değil bacağın dibine değdir. Eriyince 1 saniye ver.',
+   'Önce teli, sonra havyayı çek. 2 saniye kıpırdatma.',
+   'Sadece 4 köşeyi yap: <b>VIN, D34, 3V3, RX0</b>.'],
+  o:'Önden bak: soketler karta tam yapışık mı? Eğikse köşeyi tekrar ısıtıp bastır. Kalanları yapınca düzeltemezsin.'},
+ {t:'ESP32’yi çıkar, kalan pinleri lehimle', v:BV, g:[0,0,0], d:115, hd:0, esp:null, solder:'all', lab:'', l:[
+   'ESP32’yi iki ucundan azar azar kaldırarak çıkar. Isı görmesin.',
+   'Kalan 20 pini aynı yöntemle lehimle: ısıt, lehim ver, teli çek, havyayı çek.',
+   'Bir pinde 4 saniyeden uzun kalma. Olmadıysa soğut, tekrar dene.',
+   'Her 4–5 pinde havyanın ucunu ıslak süngere sil.'], x:QUALITY,
+  o:'Köprü olursa: havyanın ucunu temizle, iki pinin arasından geçir. Fazla lehim uca yapışır.'},
+ {t:'İlk ölçüm', v:[0.1,-0.2,-1], g:[0,0,0], d:115, hd:0, esp:null, done:'all', lab:'meter', l:[
+   'Multimetreyi <b>bip</b> moduna al. ESP32 takılı değil.',
+   'Yan yana olan her iki lehime uçları değdir. <b>Hiçbiri ötmemeli.</b>',
+   'VIN ile yanındaki GND, 3V3 ile yanındaki GND: ötmemeli. Bunları iki kez ölç.'],
+  w:'Arka yüzde sağ ve sol ters görünür, USB tarafı artık solda. Pinleri bulmak için önce ön yüzden bak, kalemle arkaya VIN ve 3V3 yaz.'},
+ {t:'Kabloyu hazırla ve delikten geçir', v:[-1,0.12,0.22], g:[X(6),Y(12.3),2.5], d:40, hd:0, esp:null, done:'all', feed:'d4', lab:'feed', l:[
+   'Örnek olarak sarı D4 kablosu. 25 cm kes, ucunu <b>6 mm</b> soy, telleri burup sıkılaştır.',
+   'D4, üst sırada <b>USB tarafından 5. pin</b>: 3V3, GND, D15, D2, D4.',
+   'Kabloyu <b>ön yüzden</b>, bu pinin hemen dışındaki boş deliğe sok.',
+   'Arkadan çıkan çıplak teli pine doğru yatır, bacağa yaslansın.'],
+  w:'Renkli kısım deliğe kadar gelmeli. Önde çıplak tel kalmasın. Arkadaki tel de yalnız kendi pinine değmeli.'},
+ {t:'Kabloyu pine lehimle', v:[0.45,-0.25,-1], g:[X(6),Y(12.5),0], d:48, hd:0, esp:null, done:'all', solder:['d4'], wires:['d4'], lab:'one', l:[
+   'Kartı ters çevir, kabloyu bantla sabitle.',
+   'Havyayı tel ile pinin birleştiği yere değdir. Eski lehim eriyince az lehim ekle.',
+   'Pin, tel ve deliğin halkası tek parça lehim olmalı.',
+   'Soğuyunca kabloyu hafifçe çek, oynamamalı. Uzun kalan teli yan keskiyle kes.'],
+  o:'Bu tek kabloyu yapabildiysen kalan 10 kablo aynı işlem.'},
+ {t:'Üst sıra: 3V3, GND, D4', v:[-0.1,-0.45,1], g:[-14,6,2], d:165, hd:0, esp:null, done:'all', wires:TW, lab:TW, l:[
+   'USB sağdayken sağdan say: <b>1. 3V3, 2. GND, 5. D4</b>.',
+   '3V3 ve GND’den ikişer kablo çıkıyor. Biri pinin <b>dışındaki</b>, diğeri <b>içindeki</b> deliğe girer.',
+   'Hepsini önden sok, arkada pine yatır, lehimle.',
+   'Kabloları <b>USB’nin ters tarafından</b> çıkar. Uçlarına bantla ad yaz.'], x:()=>table(TW)},
+ {t:'Alt sıra: VIN, GND, D35, D34', v:[-0.1,-0.45,1], g:[-14,-6,2], d:170, hd:0, esp:null, done:'all', wires:TW.concat(BW), lab:BW, l:[
+   'USB sağdayken alt sırayı sağdan say: <b>1. VIN, 2. GND, 11. D35, 12. D34</b>.',
+   'VIN ve GND yine ikişer kablo: biri dış, biri iç delik.',
+   'MT3608’e gidecek iki kablonun ucunu şimdilik ayrı ayrı bantla. Onlar en son bağlanacak.'], x:()=>table(BW),
+  w:'D35 ile D34 yan yana. Arkada tellerinin birbirine değmediğine bak.'},
+ {t:'Son ölçüm, sonra ESP32’yi tak', v:[-0.15,-0.7,1], g:[-8,0,4], d:165, hd:0, esp:0, drop:1, done:'all', wires:TW.concat(BW), lab:'final', l:[
+   'ESP32 takılı değilken ölç. <b>Ötmemeli:</b> VIN–GND, 3V3–GND, VIN–3V3, D34–D35, D4–D2.',
+   '<b>Ötmeli:</b> her pin ile kendi kablosunun ucu.',
+   'Hepsi tamamsa ESP32’yi tak: <b>USB, “USB” yazdığın tarafta</b>, VIN ve 3V3 ilk delikte. Diğer uçta 3’er pin boşta kalacak.',
+   'Kablo uçları birbirine değmesin diye hepsini bantla. USB’yi bağla: kırmızı LED yanmalı, kart ısınmamalı.'],
+  o:'Kart hazır. Sıradaki iş sensörleri bu kabloların ucuna teker teker bağlayıp denemek.',
+  w:'ESP32’yi ters ya da bir delik kayık takarsan VIN yanlış pine gider ve kart yanabilir. Takmadan önce 3V3 ve VIN yazılarını karşılaştır.'},
+];
+let step = 0, onStep = () => {};
+const render = () => {
+  const S = STEPS[step], n = STEPS.length;
+  $('steps').innerHTML = STEPS.map((s, k) => `<button data-s="${k}" aria-label="Adım ${k + 1}: ${s.t}" class="${k < step ? 'done' : ''}" ${k === step ? 'aria-current="step"' : ''}>${k + 1}</button>`).join('');
+  $('st').textContent = `${step + 1}. ${S.t}`;
+  $('sl').innerHTML = S.l.map(x => `<li>${x}</li>`).join('');
+  $('sx').innerHTML = (S.x ? (typeof S.x === 'function' ? S.x() : S.x) : '') + (S.o ? `<p class="ok"><b>İpucu</b>${S.o}</p>` : '') + (S.w ? `<p class="warn"><b>Dikkat</b>${S.w}</p>` : '');
+  $('prev').disabled = step === 0; $('next').disabled = step === n - 1;
+  onStep();
+};
+const go = k => { step = Math.max(0, Math.min(STEPS.length - 1, k)); render(); };
+$('steps').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) go(+b.dataset.s); });
+$('prev').onclick = () => go(step - 1); $('next').onclick = () => go(step + 1);
+addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(step + 1); else if (e.key === 'ArrowLeft') go(step - 1); });
+render();
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const stage = $('stage'), V = (x, y, z) => new THREE.Vector3(x, y, z);
+const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputEncoding = THREE.sRGBEncoding;
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 1, 2000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.minDistance = 20; controls.maxDistance = 400;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa8b0, 0.8));
+for (const [x, y, z, k] of [[-80, 120, 160, 0.55], [80, 90, -160, 0.4]]) { const l = new THREE.DirectionalLight(0xffffff, k); l.position.set(x, y, z); scene.add(l); }
+const mat = (c, m = 0, r = 0.65) => new THREE.MeshStandardMaterial({color: c, metalness: m, roughness: r});
+const M = {blk: mat('#23262b'), gold: mat('#d8b44a', 0.5, 0.4), sol: mat('#c3cbd2', 0.55, 0.3), cu: mat('#c8702a', 0.2, 0.55), can: mat('#b9bec3', 0.5, 0.4), pcb: mat('#1b1e24'), bare: mat('#d58a4e', 0.5, 0.4), white: mat('#e9ecee')};
+const bx = (g, m, w, h, d, x, y, z) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x, y, z); g.add(q); return q; };
+
+// --- pertinaks ---
+const board = new THREE.Group(); scene.add(board);
+{
+  const s = new THREE.Shape(); s.moveTo(-30, -20); s.lineTo(30, -20); s.lineTo(30, 20); s.lineTo(-30, 20); s.closePath();
+  for (let c = 0; c < 20; c++) for (let r = 0; r < 14; r++) { const h = new THREE.Path(); h.absarc(X(c), Y(r), 0.5, 0, Math.PI * 2, true); s.holes.push(h); }
+  const g = new THREE.ExtrudeGeometry(s, {depth: 1.6, bevelEnabled: false, curveSegments: 5});
+  const m = new THREE.Mesh(g, mat('#c9a063', 0, 0.8)); m.position.z = BK; board.add(m);
+  const ring = new THREE.InstancedMesh(new THREE.RingGeometry(0.5, 0.98, 18), M.cu, 280); const o = new THREE.Object3D(); let k = 0;
+  for (let c = 0; c < 20; c++) for (let r = 0; r < 14; r++) { o.position.set(X(c), Y(r), BK - 0.03); o.rotation.y = Math.PI; o.updateMatrix(); ring.setMatrixAt(k++, o.matrix); }
+  board.add(ring);
+}
+// --- soketler ---
+const headers = new THREE.Group(); scene.add(headers);
+const pinX = i => X(C0 + i), midX = X(C0 + 7);
+for (const r of [RB, RT]) {
+  bx(headers, M.blk, H * P - 0.1, 2.5, 8.5, (pinX(0) + pinX(H - 1)) / 2, Y(r), FR + 4.25);
+  for (let i = 0; i < H; i++) {
+    bx(headers, M.gold, 0.6, 0.6, 4, pinX(i), Y(r), -1.1);
+    bx(headers, mat('#050607'), 0.95, 0.95, 0.06, pinX(i), Y(r), FR + 8.52);
+  }
+}
+// --- ESP32 ---
+const esp = new THREE.Group(); scene.add(esp);
+{
+  const z = FR + 8.5 + 2.5, cy = Y(7), x1 = midX + 25.75;
+  const cv = document.createElement('canvas'); cv.width = 2060; cv.height = 1132; const c = cv.getContext('2d');
+  c.fillStyle = '#1b1e24'; c.fillRect(0, 0, 2060, 1132); c.fillStyle = '#fff'; c.font = '600 46px Segoe UI, Arial'; c.textAlign = 'center';
+  const u = x => (x - (midX - 25.75)) * 40, v = y => (cy + 14.15 - y) * 40;
+  const rot = (t, x, y) => { c.save(); c.translate(x, y); c.rotate(-Math.PI / 2); c.textBaseline = 'middle'; c.fillText(t, 0, 0); c.restore(); };
+  for (let i = 0; i < N; i++) { rot(TOP[i], u(pinX(i)), v(Y(RT)) + 108); rot(BOT[i], u(pinX(i)), v(Y(RB)) - 108); }
+  const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 8;
+  const face = new THREE.MeshStandardMaterial({map: tex, roughness: 0.6});
+  const q = new THREE.Mesh(new THREE.BoxGeometry(51.5, 28.3, 1.6), [M.pcb, M.pcb, M.pcb, M.pcb, face, M.pcb]); q.position.set(midX, cy, z + 0.8); esp.add(q);
+  bx(esp, M.can, 17, 13.6, 3, midX - 13, cy, z + 3.1);
+  bx(esp, mat('#2b2f36'), 6, 13.6, 0.8, midX - 22.6, cy, z + 2);
+  bx(esp, M.can, 6, 7.6, 2.7, x1 - 2.2, cy, z + 2.95);
+  for (const s of [-1, 1]) bx(esp, M.white, 3, 3, 1.6, x1 - 3, cy + s * 8.2, z + 2.4);
+  bx(esp, mat('#111316'), 5, 5, 1, x1 - 13, cy - 2, z + 2.1);
+  for (const r of [RB, RT]) { bx(esp, M.blk, N * P, 2.4, 2.5, midX, Y(r), z - 1.25); for (let i = 0; i < N; i++) { bx(esp, M.gold, 0.6, 0.6, 6, pinX(i), Y(r), z - 5.4); bx(esp, M.sol, 1.3, 1.3, 0.6, pinX(i), Y(r), z + 1.8); } }
+}
+// --- lehimler ---
+const coneG = new THREE.LatheGeometry([[1.02, 0], [0.85, 0.18], [0.6, 0.6], [0.44, 1.2], [0.34, 1.75], [0, 1.8]].map(p => new THREE.Vector2(p[0], p[1])), 20);
+const solder = [];
+for (const [r, nm] of [[RB, BOT], [RT, TOP]]) for (let k = 0; k < H; k++) {
+  const i = r === RB ? k : H - 1 - k, m = new THREE.Mesh(coneG, M.sol);
+  m.rotation.x = -Math.PI / 2; m.position.set(pinX(i), Y(r), BK - 0.04); scene.add(m);
+  solder.push({m, x: pinX(i), y: Y(r), corner: i === 0 || i === H - 1});
+}
+// --- kablolar ---
+const tube = (pts, r, m, rad = 1.2) => {
+  const path = new THREE.CurvePath();
+  let a = pts[0];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const b = pts[i], c = pts[i + 1], t = Math.min(rad, b.distanceTo(a) / 2.1, b.distanceTo(c) / 2.1);
+    const p1 = b.clone().add(a.clone().sub(b).setLength(t)), p2 = b.clone().add(c.clone().sub(b).setLength(t));
+    path.add(new THREE.LineCurve3(a, p1)); path.add(new THREE.QuadraticBezierCurve3(p1, b, p2)); a = p2;
+  }
+  path.add(new THREE.LineCurve3(a, pts[pts.length - 1]));
+  return new THREE.Mesh(new THREE.TubeGeometry(path, 160, r, 10, false), m);
+};
+const wires = {};
+for (const w of WIRES) {
+  const g = new THREE.Group(); scene.add(g);
+  const x = pinX(w.i), y = Y(holeOf(w)), yp = Y(rowOf(w)), s = Math.sign(yp - y);
+  const ins = mat(w.c, 0, 0.5);
+  g.add(tube([V(x, y, FR + 0.15), V(x, y, w.z), V(-29, y, w.z), V(-38, w.ey, w.z), V(-46, w.ey, w.z)], 0.72, ins));
+  g.add(tube([V(-46, w.ey, w.z), V(-50, w.ey, w.z)], 0.35, M.bare));
+  const bent = tube([V(x, y, FR + 0.3), V(x, y, BK - 0.75), V(x, yp - s * 0.62, BK - 1.0)], 0.35, M.bare, 0.5); g.add(bent);
+  const straight = tube([V(x, y, FR + 0.3), V(x, y, BK - 4)], 0.35, M.bare); straight.visible = false; g.add(straight);
+  const blob = new THREE.Group(), b1 = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), M.sol);
+  b1.scale.set(0.78, 1.75, 0.85); b1.position.set(x, (y + yp) / 2, BK - 0.5); blob.add(b1); scene.add(blob);
+  wires[w.id] = {w, g, bent, straight, blob, x, y, yp, off: 0};
+}
+// --- havya ve lehim teli (uç orijinde, +z ekseni boyunca uzanır) ---
+const tool = (parts, dir) => {
+  const g = new THREE.Group(), in2 = new THREE.Group();
+  for (const [r0, r1, len, z0, m] of parts) { const q = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 20), m); q.rotation.x = Math.PI / 2; q.position.z = z0 + len / 2; in2.add(q); }
+  in2.quaternion.setFromUnitVectors(V(0, 0, 1), V(...dir).normalize()); g.add(in2); scene.add(g); return g;
+};
+const iron = tool([[0.25, 1.5, 9, 0, M.can], [1.5, 1.9, 14, 9, M.can], [3.4, 4.2, 40, 23, mat('#2f6fde')]], [-0.75, -0.75, -0.62]);
+const feedW = tool([[0.3, 0.3, 22, 0, M.sol]], [0.8, 0.7, -0.6]);
+
+// --- etiketler ---
+// 7. adım: D4 sütunundan kesit
+const section = new THREE.Group(), feedWire = new THREE.Group(); scene.add(section); section.add(feedWire);
+{
+  const x = pinX(4), yh = Y(RT + 1), yp = Y(RT), wood = mat('#c9a063', 0, 0.8);
+  for (let r = 8; r <= 14; r++) { const a = r === 8 ? Y(8) - 2 : Y(r - 1) + 0.5, b = r === 14 ? 20 : Y(r) - 0.5; bx(section, wood, 0.6, b - a, 1.6, x + 0.3, (a + b) / 2, 0); }
+  for (let r = 8; r <= 13; r++) for (const s of [-1, 1]) bx(section, M.cu, 0.6, 0.45, 0.12, x + 0.3, Y(r) + s * 0.73, BK - 0.06);
+  for (const s of [-1, 1]) bx(section, M.blk, 0.6, 0.85, 8.5, x + 0.3, yp + s * 0.83, FR + 4.25);
+  bx(section, M.gold, 0.6, 0.6, 9, x, yp, 1.4);
+  const sj = new THREE.Mesh(coneG, M.sol); sj.rotation.x = -Math.PI / 2; sj.position.set(x, yp, BK - 0.04); section.add(sj);
+  feedWire.add(tube([V(x, yh, FR + 0.1), V(x, yh, 16)], 0.72, mat('#f2c400', 0, 0.5)));
+  wires.d4.fb = tube([V(x, yh, FR + 0.3), V(x, yh, BK - 1.5), V(x, yp + 0.6, BK - 1.9)], 0.35, M.bare, 0.5);
+  wires.d4.fs = tube([V(x, yh, FR + 0.3), V(x, yh, BK - 4)], 0.35, M.bare);
+  feedWire.add(wires.d4.fb, wires.d4.fs);
+}
+const labels = $('labels'); let labs = [];
+const lineG = new THREE.Group(); scene.add(lineG);
+const addLab = (t, at, from, c) => {
+  const el = document.createElement('div'); el.className = 'lb'; el.textContent = t; if (c) el.style.setProperty('--c', c); labels.appendChild(el);
+  labs.push({el, v: V(...at)});
+  if (from) lineG.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(...from), V(...at)]), new THREE.LineBasicMaterial({color: 0x06222e})));
+};
+const makeLabels = S => {
+  labels.innerHTML = ''; labs = []; lineG.clear();
+  const L = S.lab, yT = Y(RT), yB = Y(RB), pz = BK - 2;
+  if (L === 'parts') { addLab('ESP32 (30 pin)', [-34, 4, 54], [-24, 2, 51]); addLab('2 adet 12’li dişi soket', [-30, -14, 24], [-8, yB, 20]); addLab('Pertinaks 4×6 cm', [-18, -24, 0], [-18, -19, 0.8]); addLab('USB ucu', [36, 1, 52], [28, 1, 52]); }
+  if (L === 'hdr') { addLab('12’li soket', [-2, -22, 8], [-2, yB, 14]); addLab('3 pin boşta (VN, VP, EN)', [-31, -20, 17], [pinX(13), yB, 18.5]); addLab('İlk delik: VIN', [34, -18, 18], [pinX(0), yB - 1.3, 20]);  addLab('USB ucu', [38, 1, 27], [28, 1, 27]); }
+  if (L === 'place') { addLab('Boş sıra (üst)', [-22, 27, 1], [-22, Y(13), 1]); addLab('Boş sıra (alt)', [-22, -27, 1], [-22, Y(1), 1]); addLab('USB sağda', [40, 1, 14], [29, 1, 14]); }
+  if (L === 'corner') [[0, RB, 'VIN'], [11, RB, 'D34'], [0, RT, '3V3'], [11, RT, 'RX0']].forEach(([i, r, t], k) => addLab(`${k + 1}. köşe (${t})`, [pinX(i) + (i ? -9 : 9), Y(r) + (r === RT ? 9 : -9), pz], [pinX(i), Y(r), pz]));
+  if (L === 'meter') { addLab('VIN', [pinX(0) + 9, yB - 9, pz], [pinX(0), yB, pz], '#d7263d'); addLab('GND', [pinX(1) - 3, yB - 10, pz], [pinX(1), yB, pz], '#25272b'); addLab('3V3', [pinX(0) + 9, yT + 8, pz], [pinX(0), yT, pz], '#f28c28'); addLab('GND', [pinX(1) - 3, yT + 9, pz], [pinX(1), yT, pz], '#25272b'); addLab('USB tarafı (arkadan solda)', [33, 1, pz]); }
+  if (L === 'feed') { const x = pinX(4), yh = Y(RT + 1); addLab('D4 kablosu', [x, yh + 3.5, 9], null, '#f2c400'); addLab('Soket (D4 pini)', [x, yT - 4, 7], [x, yT - 1, 6]); addLab('Dıştaki delik', [x, yh + 5, 0], [x, yh, 0]); addLab('ARKA YÜZ', [x, yT - 7.5, -4]); addLab('ÖN YÜZ', [x, yT - 7.5, 5]); }
+  if (L === 'one') { addLab('D4 pini', [pinX(4) - 6, yT - 5, pz], [pinX(4), yT, -2.8]); addLab('Kablonun teli', [pinX(4) - 6, Y(13) + 4, pz], [pinX(4), Y(13), -1.4], '#f2c400'); addLab('D2 (değmesin)', [pinX(3) + 7, yT - 5, pz], [pinX(3), yT, -2.6]); }
+  if (Array.isArray(L)) for (const id of L) { const w = wires[id].w; addLab(`${w.pin} ➜ ${w.to}`, [-61, w.ey, w.z], null, w.c); }
+  if (Array.isArray(L)) { const top = L === TW, r = top ? RT : RB, s = top ? 1 : -1, zz = FR + 8.6; const ps = top ? [[0, '3V3', 8], [1, 'GND', 0], [4, 'D4', -1]] : [[0, 'VIN', 8], [1, 'GND', 0], [10, 'D35', 3], [11, 'D34', -5]]; for (const [i, t, dx] of ps) addLab(t, [pinX(i) + dx, Y(r) + s * 13, zz], [pinX(i), Y(r), zz]); }
+  if (L === 'final') { addLab('USB, “USB” yazdığın tarafta', [26, 34, 12], [28, 5, 14]); addLab('Kablolar ters taraftan çıkar', [-45, 32, 4]); }
+};
+// --- durum ---
+let anim = null, target = V(0, 0, 0), t0 = 0, espZ = 38, hdZ = 16, espVis = true, seq = [];
+const view = (dir, g, d) => {
+  target = V(...g); const k = stage.clientWidth < 520 ? 1.35 : 1;
+  const to = V(...dir).normalize().multiplyScalar(d * k).add(target);
+  if (reduce) { camera.position.copy(to); controls.target.copy(target); anim = null; }
+  else anim = {from: camera.position.clone(), to, ft: controls.target.clone(), t0: performance.now()};
+};
+const stepView = () => { const S = STEPS[step]; view(S.v, S.g, S.d); };
+onStep = () => {
+  const S = STEPS[step]; t0 = performance.now();
+  espVis = S.esp !== null; esp.visible = espVis;
+  if (S.drop) { espZ = 22; if (step === 2) hdZ = 22; }
+  const doneAll = S.done === 'all';
+  section.visible = !!S.feed; headers.visible = !S.feed; board.visible = step !== 1 && !S.feed;
+  for (const s of solder) s.m.visible = (doneAll && !S.feed) || (S.solder === 'all' && s.corner);
+  const show = new Set(S.wires || []); 
+  for (const id in wires) { const q = wires[id]; q.g.visible = show.has(id); q.g.position.z = 0; q.bent.visible = true; q.straight.visible = false; q.blob.visible = show.has(id) && id !== S.feed && !(Array.isArray(S.solder) && S.solder.includes(id)); }
+  seq = S.solder === 'corner' ? solder.filter(s => s.corner) : S.solder === 'all' ? solder.filter(s => !s.corner)
+    : Array.isArray(S.solder) ? S.solder.map(id => ({m: wires[id].blob, x: wires[id].x, y: (wires[id].y + wires[id].yp) / 2})) : [];
+  iron.visible = feedW.visible = false;
+  if (reduce) seq.forEach(s => { s.m.visible = true; });
+  makeLabels(S); stepView();
+};
+$('v-front').onclick = () => view(FV, [0, 0, 2], 150);
+$('v-back').onclick = () => view(BV, [0, 0, 0], 130);
+$('v-step').onclick = stepView;
+const resize = () => { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 1.05 ? 38 : 30; camera.updateProjectionMatrix(); };
+new ResizeObserver(resize).observe(stage); resize();
+camera.position.set(-70, -120, 130); onStep();
+const ease = t => t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2, pv = V(0, 0, 0);
+const loop = now => {
+  if (anim) { const t = Math.min(1, (now - anim.t0) / 900), k = ease(t); camera.position.lerpVectors(anim.from, anim.to, k); controls.target.lerpVectors(anim.ft, target, k); if (t === 1) anim = null; }
+  const S = STEPS[step], k = reduce ? 1 : 0.07, el = (now - t0) / 1000 - 1;
+  if (S.esp !== null) espZ += (S.esp - espZ) * (el > 0 || !S.drop ? k : 0);
+  hdZ += (S.hd - hdZ) * (el > 0 || !S.drop ? k : 0);
+  esp.position.z = espZ; headers.position.z = hdZ;
+  if (seq.length && !reduce) {
+    const per = seq.length > 10 ? 0.75 : 2.6, tot = seq.length * per + 3, t = Math.max(0, el) % tot, i = Math.floor(t / per), f = (t % per) / per;
+    seq.forEach((s, j) => { const on = j < i || (j === i && f > 0.3); s.m.visible = on; const g = j === i ? Math.min(1, Math.max(0.05, (f - 0.3) / 0.35)) : 1; s.m.scale.setScalar(1); if (s.corner !== undefined) s.m.scale.set(0.6 + 0.4 * g, g, 0.6 + 0.4 * g); });
+    const act = i < seq.length && el > 0; iron.visible = act; feedW.visible = act;
+    if (act) { const s = seq[i], lift = f > 0.85 ? (f - 0.85) * 40 : f < 0.12 ? (0.12 - f) * 50 : 0, lw = f < 0.25 ? (0.25 - f) * 20 : f > 0.68 ? (f - 0.68) * 30 : 0;
+      iron.position.set(s.x - 0.45 - lift * 0.5, s.y - 0.45 - lift * 0.5, BK - 0.7 - lift); feedW.position.set(s.x + 0.45 + lw * 0.5, s.y + 0.45 + lw * 0.5, BK - 0.6 - lw); }
+  }
+  if (S.feed) { const t = reduce ? 5 : Math.max(0, el) % 6; feedWire.position.z = t < 2 ? 7 * (1 - ease(t / 2)) : 0; const b = t > 3; wires.d4.fb.visible = b; wires.d4.fs.visible = !b; }
+  controls.update(); renderer.render(scene, camera);
+  $('side').textContent = S.feed ? 'Kesit: kart ortadan kesilmiş gibi' : camera.position.z > controls.target.z ? 'Ön yüz: soket tarafı' : 'Arka yüz: lehim tarafı';
+  const w = stage.clientWidth, h = stage.clientHeight;
+  for (const L of labs) { pv.copy(L.v).project(camera); const ow = L.el.offsetWidth / 2 + 6; L.el.style.left = Math.min(w - ow, Math.max(ow, (pv.x + 1) / 2 * w)) + 'px'; L.el.style.top = ((1 - pv.y) / 2 * h) + 'px'; }
+  requestAnimationFrame(loop);
+};
+requestAnimationFrame(loop);
+window.__go = go;
+}
+</script>
+</body>
+</html>

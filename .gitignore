@@ -1,0 +1,20 @@
+# sifreler (her eskizde sifreler.ornek.h var)
+sifreler.h
+
+# derleme ciktilari
+yazilim/**/build/
+panel/node_modules/
+panel/dist/
+__pycache__/
+
+# olcum verisi (ham + sqlite) ve demo
+sunucu/veri/
+sunucu/veri_demo/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# denetim raporlari, yerel araclar
+panel/.jury/
+panel/.impeccable/
+.claude/

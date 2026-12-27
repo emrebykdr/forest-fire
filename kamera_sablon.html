@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kamera Rehberi</title>
+<style>
+/*__CSS__*/
+.chip[aria-pressed=true]{background:#06222e;color:#fff}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>ESP32-CAM kablolama ve montaj</h1>
+<div class="main">
+  <div class="stage" id="stage">
+    <div id="labels"></div>
+    <div class="bar">
+      <button class="chip" id="v-step">Adım görünümü</button>
+      <button class="chip" id="v-front">Önden</button>
+      <button class="chip" id="t-body" aria-pressed="true">Kutuyu saydam yap</button>
+      <button class="chip" id="t-lab" aria-pressed="true">Etiketler</button>
+    </div>
+    <div class="hint">Sürükle: döndür · tekerlek: yakınlaş · ← → adım</div>
+  </div>
+  <aside>
+    <div class="steps" id="steps"></div>
+    <h2 id="st"></h2>
+    <ol id="sl"></ol>
+    <div id="sx"></div>
+    <div class="nav"><button id="prev">← Geri</button><button id="next" class="go">İleri →</button></div>
+  </aside>
+</div>
+</div>
+<script type="application/json" id="data">/*__DATA__*/</script>
+<script>/*__THREE__*/</script>
+<script>/*__ORBIT__*/</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const DATA = JSON.parse($('data').textContent);
+const RED = '#d7263d', BLK = '#25272b', PNK = '#ff8a9e', GRN = '#1f9d55', YEL = '#e0b400', PUR = '#6a3fc0', ORG = '#f28c28';
+const KL = ['EN', 'VP', 'VN', 'D34', 'D35', 'D32', 'D33', 'D25', 'D26', 'D27', 'D14', 'D12', 'D13', 'GND', 'VIN'], KR = ['D23', 'D22', 'TX0', 'RX0', 'D21', 'D19', 'D18', 'D5', 'TX2', 'RX2', 'D4', 'D2', 'D15', 'GND', '3V3'];
+const P = 2.54, DX = 11.43, PT = 35.6;              // pin adımı, sütun uzaklığı, 5V pininin alt kenardan yüksekliği
+const XC = 13, BZ0 = 52;                            // kartın kutudaki yeri
+const TP = 'TP4056 USB-C şarj', MT = 'MT3608 5 V yükseltici', SW = 'Güç anahtarı (MTS-102)', BAT = '1×18650 pil yatağı';
+const CN = {p: 'Kırmızı', g: 'Siyah', sw: 'Kırmızı (anahtardan)'};
+const tbl = n => '<table class="wt"><tr><th>Kablo</th><th>Nereden</th><th>Nereye</th><th>Boy</th></tr>' + DATA.wires.filter(w => w.s === n).map(w => `<tr><td><span class="sw" style="background:${w.c}"></span>${CN[w.net]}</td><td>${w.a}</td><td>${w.b}</td><td>${Math.round(w.len / 10)} cm</td></tr>`).join('') + '</table>';
+const STEPS = [
+ {t: 'ESP32-CAM’i tanı', sc: 'cam', v: [-0.18, 0.08, 1], g: [1000, 22, 4], d: 128, lab: 'cam', l: [
+   'Kartı böyle tut: <b>lens sana baksın, microSD yuvası üstte</b> olsun.',
+   'Sol sıranın <b>en üst pini 5V</b>, hemen altındaki <b>GND</b>. Sadece bu ikisini kullanacağız.',
+   'Kameranın kablosu takılı değilse siyah mandalı kaldır, şeridi düz sok, mandalı kapat.',
+   'Görüntü Wi-Fi ile gider. Sensör kutusuna ya da diğer ESP32’ye kablo çekilmez.'],
+  w: 'Sağdaki 3V3 ve VCC pinlerine 5 V verme. Takmadan önce kartın üstünde 5V ve GND yazılarını oku.'},
+ {t: 'Yazılımı DevKit üzerinden yükle', sc: 'prog', v: [0, 0.02, 1], g: [1998, 15, 2], d: 205, lab: 'prog', l: [
+   'ESP32 DevKit’i kutudaki soketinden <b>çıkar</b>. Pil ve diğer kablolar bağlı olmasın. 6 tane <b>dişi-dişi</b> jumper hazırla.',
+   'USB takılı değilken tablodaki 6 kabloyu tak. 3D’de kablolar önden görünüyor, sen pinlere takacaksın.',
+   'USB’yi DevKit’e bağla. Arduino IDE’de kart: <b>AI Thinker ESP32-CAM</b>, port: DevKit’in portu.',
+   'Dosya ➜ Örnekler ➜ ESP32 ➜ Camera ➜ <b>CameraWebServer</b>. Wi-Fi adını ve şifreni yaz (sadece <b>2,4 GHz</b>).',
+   '<code>board_config.h</code> sekmesinde <code>CAMERA_MODEL_ESP_EYE</code> satırının başına <code>//</code> koy, <code>CAMERA_MODEL_AI_THINKER</code> satırının başındaki <code>//</code> işaretini sil.',
+   'Yükle’ye bas. <code>Connecting...</code> yazınca ESP32-CAM’in <b>RST</b> düğmesine bir kez bas.',
+   'Yükleme bitince <b>IO0–GND kablosunu çıkar</b>, RST’ye bas. Seri monitörü 115200’e al, çıkan adresi telefonda aç, <b>Start Stream</b>’e bas.'],
+  x: () => '<table class="wt"><tr><th>Kablo</th><th>DevKit</th><th>ESP32-CAM</th></tr>' + [[RED, 'Kırmızı', 'VIN', '5V'], [BLK, 'Siyah', 'GND', 'GND'], [GRN, 'Yeşil', 'TX0', 'U0T'], [YEL, 'Sarı', 'RX0', 'U0R'], [PUR, 'Mor', 'EN ile GND arası', '—'], [ORG, 'Turuncu', '—', 'IO0 ile GND arası']].map(q => `<tr><td><span class="sw" style="background:${q[0]}"></span>${q[1]}</td><td>${q[2]}</td><td>${q[3]}</td></tr>`).join('') + '</table>',
+  o: 'EN’i GND’ye bağlamak DevKit’in kendi işlemcisini durdurur, sadece USB çeviricisi çalışır. Bu yüzden TX0 ile U0T, RX0 ile U0R düz bağlanır, çaprazlanmaz.',
+  w: 'VIN kablosunu ESP32-CAM’in 3V3 pinine takma. Yükleme sırasında MT3608 ve pil bağlı olmasın.'},
+ {t: 'Soket kartını lehimle', sc: 'sock', v: [0.12, 0.05, -1], g: [3000, 21, 0], d: 140, lab: 'sock', l: [
+   'Pertinaksı yaklaşık <b>27 × 40 mm</b> kes (10 × 15 delik).',
+   'İki adet <b>8’li dişi header</b>’ı ESP32-CAM’in pinlerine tak, hepsini birlikte pertinaksa sok. İki sıra arasında 8 boş delik sırası kalır.',
+   '3D’de <b>arkadan</b> bakıyorsun: 5V bu yüzden sağ üstte. 16 pini lehimle, ısıyı kısa tut.',
+   'Kırmızı kabloyu <b>5V</b> pinine, siyahı hemen altındaki <b>GND</b> pinine lehimle.',
+   'ESP32-CAM’i sök. Bip modunda 5V ile GND <b>ötmemeli</b>.'],
+  x: () => tbl(3),
+  o: 'Lehimden önce header’ın ön yüzüne 5V yazan köşeyi kalemle işaretle. Arkadan bakınca sağ–sol ters döndüğü için en kolay hata burada çıkar.'},
+ {t: 'Pili TP4056’ya bağla', n: 1, v: [0.45, 0.25, 1], g: [0, 50, 18], d: 300, hl: [BAT, TP], l: [
+   'Pil yatağını sol bölmeye yapıştır: <b>+ ucu üstte, − ucu altta</b>. Pil takılı olmasın.',
+   'Kırmızı yatağın önünden aşağı iner, siyah yatağın altından geçer.',
+   'İkisi de ara duvarın <b>alt arka çentiğinden</b> sağ bölmeye geçer.',
+   'Kırmızı ➜ <b>B+</b>, siyah ➜ <b>B−</b>. TP4056’yı tabana yapıştır, USB-C yan delikten görünsün.'], x: () => tbl(1),
+  w: 'Pil ters bağlanırsa TP4056 yanar. 18650’ye doğrudan lehim yapma, yatağın uçlarına lehimle.'},
+ {t: 'Anahtarı ve MT3608 girişini bağla', n: 2, v: [-0.75, 0.3, 1], g: [14, 24, 16], d: 165, hl: [TP, MT, SW], l: [
+   'Anahtarı sağ duvardaki deliğe tak, somununu sık.',
+   'TP4056 <b>OUT+</b> ➜ anahtarın <b>orta</b> bacağı.',
+   'Anahtarın alt bacağı ➜ MT3608 <b>IN+</b>.',
+   'TP4056 <b>OUT−</b> ➜ MT3608 <b>IN−</b>.'], x: () => tbl(2),
+  o: 'Bölme dar. Kabloları önce dışarıda lehimle, modülleri sonra köpük bantla yapıştır.'},
+ {t: 'MT3608’i 5,0 V’a ayarla', n: 2.5, v: [-0.25, 0.2, 1], g: [13, 32, 10], d: 125, hl: [MT], lab: 'mt', l: [
+   'Çıkışa (OUT+ / OUT−) henüz hiçbir şey bağlı olmasın.',
+   'Pili tak, anahtarı aç. Multimetre DC 20 V’ta, OUT+ ile OUT− arasını ölç.',
+   'Küçük vidayı <b>5,0 V</b> görene kadar çevir. İlk turlarda değişmeyebilir.',
+   'Anahtarı kapat, <b>pili çıkar</b>.'],
+  w: 'Bu ayar yapılmadan ESP32-CAM’i bağlama. Ayarsız MT3608 çok yüksek gerilim verip kartı yakabilir.'},
+ {t: '5 V’u soket kartına taşı', n: 3, v: [0.5, 0.3, -1], g: [8, 62, 10], d: 215, hl: [MT], lab: 'up', l: [
+   '3D’de kutuya <b>arkadan</b> bakıyorsun, duvar saydam.',
+   'Soket kartındaki kırmızı ve siyahı rafın <b>arka köşesindeki</b> çentikten aşağı indir.',
+   'Kırmızı ➜ MT3608 <b>OUT+</b>, siyah ➜ <b>OUT−</b>.',
+   'Soket kartını üst bölmeye köpük bantla yapıştır. 5V köşesi <b>üstte, pil tarafında</b> kalsın.'], x: () => tbl(3),
+  o: 'Köpük bant lehimleri duvardan uzak tutar. Bandı kabloların üstüne değil, boş yere koy.'},
+ {t: 'ESP32-CAM’i takmadan ölç', n: 4, v: [-0.22, 0.14, 1], g: [8, 84, 16], d: 190, lab: 'meas', l: [
+   'Pil yokken bip modunda 5V ile GND soket delikleri <b>ötmemeli</b>.',
+   'Pili tak, anahtarı aç. Kırmızı uç sol sıranın <b>en üst</b> deliğine, siyah uç <b>altındakine</b>.',
+   'Multimetrede <b>+4,9 ile +5,1 V</b> arası görmelisin.',
+   'Anahtarı kapat.'],
+  w: 'Eksi değer görürsen kablolar ters. Bu hâliyle kartı takma, önce lehimi düzelt.'},
+ {t: 'Kamerayı tak, dene, kapat', n: 5, v: [-0.4, 0.2, 1], g: [0, 58, 18], d: 350, lab: 'fin', cover: 1, l: [
+   'Anahtar kapalıyken ESP32-CAM’i sokete tak: <b>lens öne, microSD üste</b>.',
+   'Anahtarı aç. Birkaç saniye sonra yayın adresi telefonda açılmalı.',
+   'Görüntü ters gelirse web sayfasındaki <b>V-Flip</b> ve <b>H-Mirror</b> ayarlarını aç.',
+   'Lensteki koruyucu filmi çıkar, kapağı üstten sür. Lens pencerenin ortasına gelmeli.',
+   'M3 vidayla kilitle, USB-C ile şarjı dene.'],
+  o: 'Seri monitörde “Brownout” yazıyor ya da kart sürekli yeniden başlıyorsa 5V ile GND arasına 470 µF / 10 V kondansatör ekle: uzun bacak 5V’a, kısa bacak GND’ye.',
+  w: 'Kamera ve ESP32 çalışırken ısınır, ılık olması normal. Koku ya da duman olursa anahtarı kapat, pili çıkar.'},
+];
+let step = 0, onStep = () => {};
+const render = () => {
+  const S = STEPS[step], n = STEPS.length;
+  $('steps').innerHTML = STEPS.map((s, k) => `<button data-s="${k}" aria-label="Adım ${k + 1}: ${s.t}" class="${k < step ? 'done' : ''}" ${k === step ? 'aria-current="step"' : ''}>${k + 1}</button>`).join('');
+  $('st').textContent = `${step + 1}. ${S.t}`;
+  $('sl').innerHTML = S.l.map(x => `<li>${x}</li>`).join('');
+  $('sx').innerHTML = (S.x ? S.x() : '') + (S.o ? `<p class="ok"><b>İpucu</b>${S.o}</p>` : '') + (S.w ? `<p class="warn"><b>Dikkat</b>${S.w}</p>` : '');
+  $('prev').disabled = step === 0; $('next').disabled = step === n - 1;
+  onStep();
+};
+const go = k => { step = Math.max(0, Math.min(STEPS.length - 1, k)); render(); };
+$('steps').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) go(+b.dataset.s); });
+$('prev').onclick = () => go(step - 1); $('next').onclick = () => go(step + 1);
+addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(step + 1); else if (e.key === 'ArrowLeft') go(step - 1); });
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const stage = $('stage'), V = (x, y, z) => new THREE.Vector3(x, y, z);
+const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.outputEncoding = THREE.sRGBEncoding;
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 2, 3000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.minDistance = 30; controls.maxDistance = 800;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa8b0, 0.62));
+for (const [x, y, z, k] of [[-120, 260, 300, 0.45], [160, 160, -260, 0.35]]) { const l = new THREE.DirectionalLight(0xffffff, k); l.position.set(x, y, z); scene.add(l); }
+const mat = (c, m = 0, r = 0.6) => new THREE.MeshStandardMaterial({color: c, metalness: m, roughness: r});
+const M = {blk: mat('#23262b'), can: mat('#b9bec3', 0.5, 0.4), sol: mat('#c3cbd2', 0.5, 0.35), gold: mat('#d8b44a', 0.5, 0.4), pcb: mat('#1b1e24'), white: mat('#eceae4'), brd: mat('#c9a46a', 0, 0.8), hole: mat('#0a0b0c'), flex: mat('#c98a2b', 0, 0.5), led: mat('#f7d84a', 0, 0.4), ring: mat('#b87a45', 0.4, 0.5), lens: mat('#3d5a80', 0.4, 0.15)};
+const bx = (g, m, x0, x1, y0, y1, z0, z1) => { const q = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m); q.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); g.add(q); return q; };
+const cy = (g, m, r, len, x, y, z) => { const q = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 36), m); q.rotation.x = Math.PI / 2; q.position.set(x, y, z); g.add(q); return q; };
+const PL = ['5V', 'GND', 'IO12', 'IO13', 'IO15', 'IO14', 'IO2', 'IO4'], PR = ['3V3', 'IO16', 'IO0', 'GND', 'VCC', 'U0R', 'U0T', 'GND'];
+const face = (w, h, draw) => { const cv = document.createElement('canvas'); cv.width = w * 24; cv.height = h * 24; const c = cv.getContext('2d'); draw(c, 24); const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; return new THREE.MeshStandardMaterial({map: t, roughness: 0.6}); };
+// ESP32-CAM: x ortada, y alt kenardan, z = 0 PCB arkası; lens +z, microSD üstte
+const makeCam = () => {
+  const g = new THREE.Group();
+  const f = face(27, 40.5, (c, k) => { c.fillStyle = '#16191e'; c.fillRect(0, 0, 27 * k, 40.5 * k); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${1.35 * k}px Segoe UI, Arial`;
+    for (let i = 0; i < 8; i++) for (const [s, t] of [[-1, PL[i]], [1, PR[i]]]) { c.save(); c.translate((13.5 + s * 9.2) * k, (40.5 - PT + i * P) * k); if (s < 0 && i < 2) { c.fillStyle = i ? '#fff' : '#ff5a6e'; } c.fillText(t, 0, 0); c.restore(); }
+    c.font = `800 ${2.6 * k}px Segoe UI, Arial`; c.fillText('ESP32-CAM', 13.5 * k, 37.6 * k); });
+  const q = new THREE.Mesh(new THREE.BoxGeometry(27, 40.5, 1.6), [M.pcb, M.pcb, M.pcb, M.pcb, f, M.pcb]); q.position.set(0, 20.25, 0.8); g.add(q);
+  for (const s of [-1, 1]) { bx(g, M.blk, s * DX - 1.25, s * DX + 1.25, PT - 7 * P - 1.27, PT + 1.27, -2.5, 0); for (let i = 0; i < 8; i++) { bx(g, M.gold, s * DX - 0.3, s * DX + 0.3, PT - i * P - 0.3, PT - i * P + 0.3, -8.5, 2.4); cy(g, M.sol, 0.85, 0.5, s * DX, PT - i * P, 1.8); } }
+  bx(g, M.can, -9, 9, 1, 26.5, -3.1, 0);
+  bx(g, M.can, -7, 7, 26, 40.5, 1.6, 3.6);
+  bx(g, M.white, -8.5, 8.5, 11.5, 15, 1.6, 3.4); bx(g, M.blk, -8.5, 8.5, 15, 17, 1.6, 3.6);
+  bx(g, M.flex, -2.8, 2.8, 16, 26, 3.6, 3.9);
+  bx(g, M.blk, -4.25, 4.25, 24.75, 33.25, 3.7, 8.6); cy(g, M.blk, 3.9, 3, 0, 29, 10.1); cy(g, M.lens, 2.1, 0.3, 0, 29, 11.6);
+  bx(g, M.white, 9.2, 12.4, 8, 11, 1.6, 2.4); cy(g, M.led, 1.2, 0.2, 10.8, 9.5, 2.45);
+  return g;
+};
+// soket kartı: z = 0 pertinaks arkası
+const makeSock = () => {
+  const g = new THREE.Group(); bx(g, M.brd, -13.6, 13.6, 0, 40.5, 0, 1.6);
+  for (const z of [1.63, -0.03]) for (let c = 0; c < 10; c++) for (let r = -1; r < 14; r++) { const x = -DX + c * P, y = PT - r * P; const a = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.95, 16), M.ring), b = new THREE.Mesh(new THREE.CircleGeometry(0.5, 12), M.hole); for (const m of [a, b]) { m.position.set(x, y, z); if (z < 0) m.rotation.y = Math.PI; g.add(m); } }
+  for (const s of [-1, 1]) { bx(g, M.blk, s * DX - 1.25, s * DX + 1.25, PT - 7 * P - 1.27, PT + 1.27, 1.6, 10.1); for (let i = 0; i < 8; i++) { bx(g, M.hole, s * DX - 0.45, s * DX + 0.45, PT - i * P - 0.45, PT - i * P + 0.45, 10.1, 10.16); const d = new THREE.Mesh(new THREE.SphereGeometry(0.95, 16, 12), M.sol); d.scale.z = 0.8; d.position.set(s * DX, PT - i * P, -0.2); g.add(d); } }
+  return g;
+};
+const tube = (pts, c, r = 0.75) => { const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), Math.min(500, pts.length * 8), r, 9, false); const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color: c, roughness: 0.45, transparent: true})); m.userData.n = geo.index.count; return m; };
+
+// --- masa sahneleri ---
+const SC = {};
+{ const g = SC.cam = new THREE.Group(); g.add(makeCam()); g.position.x = 1000; }
+const KY = i => 20 + (7 - i) * P, KX = -30, KD = 12.7, CX = 22;   // DevKit (USB altta) ve kamera yerleri
+{ const g = SC.prog = new THREE.Group(), c = makeCam(); c.position.x = CX; g.add(c); g.position.x = 2000;
+  const f = face(28.5, 51.5, (c, k) => { c.fillStyle = '#16191e'; c.fillRect(0, 0, 28.5 * k, 51.5 * k); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${1.4 * k}px Segoe UI, Arial`; for (let i = 0; i < 15; i++) { const y = (25.75 - (7 - i) * P) * k; c.fillText(KL[i], 4.1 * k, y); c.fillText(KR[i], 24.4 * k, y); } });
+  const q = new THREE.Mesh(new THREE.BoxGeometry(28.5, 51.5, 1.6), [M.pcb, M.pcb, M.pcb, M.pcb, f, M.pcb]); q.position.set(KX, 20, 0.8); g.add(q);
+  bx(g, M.can, KX - 8, KX + 8, 20, 38, 1.6, 4.6); bx(g, M.can, KX - 3.8, KX + 3.8, -6.5, -0.5, 1.6, 4.3); bx(g, M.blk, KX - 2.5, KX + 2.5, 8, 13, 1.6, 2.6);
+  for (const s of [-1, 1]) { bx(g, M.blk, KX + s * KD - 1.25, KX + s * KD + 1.25, KY(14) - 1.27, KY(0) + 1.27, -2.5, 0); for (let i = 0; i < 15; i++) { bx(g, M.gold, KX + s * KD - 0.3, KX + s * KD + 0.3, KY(i) - 0.3, KY(i) + 0.3, -8.5, 2.2); cy(g, M.sol, 0.85, 0.5, KX + s * KD, KY(i), 1.8); } }
+  bx(g, M.blk, KX - 5, KX + 5, -19, -7, 0, 6); g.add(tube([V(KX, -19, 3), V(KX, -28, 3), V(KX, -40, 2)], '#33373d', 1.8));
+  const l = KX - KD, r = KX + KD, a = CX - DX, b = CX + DX, py = i => PT - i * P;
+  const run = (c, z, p) => { const o = []; p.forEach(([x, y], i) => { const at = V(x, y, z); if (i && i < p.length - 1) { for (const n of [p[i - 1], p[i + 1]]) { const d = V(n[0], n[1], z).sub(at); o.push(at.clone().add(d.clone().setLength(Math.min(1.6, d.length() / 2.2)))); } } else o.push(at); });
+    o.unshift(V(...p[0], 2)); o.push(V(...p[p.length - 1], 2)); g.add(tube(o, c, 0.7)); };
+  run(RED, 7, [[l, KY(14)], [l - 4, KY(14)], [l - 4, -12], [0, -12], [0, py(0)], [a, py(0)]]);
+  run(BLK, 5, [[r, KY(13)], [-4, KY(13)], [-4, py(1)], [a, py(1)]]);
+  run(GRN, 5, [[r, KY(2)], [-12, KY(2)], [-12, 51], [45, 51], [45, py(6)], [b, py(6)]]);
+  run(YEL, 5, [[r, KY(3)], [-9, KY(3)], [-9, 47.5], [42, 47.5], [42, py(5)], [b, py(5)]]);
+  run(PUR, 5, [[l, KY(0)], [l - 8, KY(0)], [l - 8, KY(13)], [l, KY(13)]]);
+  run(ORG, 5, [[b, py(2)], [b + 4.5, py(2)], [b + 4.5, py(3)], [b, py(3)]]); }
+{ const g = SC.sock = new THREE.Group(); g.add(makeSock()); g.position.x = 3000;
+  g.add(tube([V(-DX, PT, -0.8), V(-DX - 0.5, PT + 0.6, -3.5), V(-DX - 6, PT + 2, -4.5), V(-DX - 14, PT + 2, -4)], RED)); g.add(tube([V(-DX, PT - P, -0.8), V(-DX - 0.5, PT - P - 0.6, -3.5), V(-DX - 6, PT - P - 3, -4.5), V(-DX - 14, PT - P - 3, -4)], BLK)); }
+for (const k in SC) scene.add(SC[k]);
+
+// --- kutu: veri (x, z - h/2, d/2 - y), burada (−x, z, y) ---
+const H = DATA.h, D = DATA.d, box = new THREE.Group(); box.rotation.y = Math.PI; box.position.set(0, H / 2, D / 2); scene.add(box);
+const dec = (b, T) => { const s = atob(b), u = new Uint8Array(s.length); for (let k = 0; k < s.length; k++) u[k] = s.charCodeAt(k); return new T(u.buffer); };
+const body = [], cover = new THREE.Group(), comps = []; box.add(cover);
+for (const it of DATA.items) {
+  if (/ESP32-CAM|OV2640|Soket/.test(it.n)) continue;
+  let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(dec(it.p, Float32Array), 3)); g.setIndex(new THREE.BufferAttribute(dec(it.i, it.w === 16 ? Uint16Array : Uint32Array), 1));
+  g = g.toNonIndexed(); g.computeVertexNormals();
+  const shell = it.g !== 'comp', m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({color: shell ? '#f3c6c9' : it.c, metalness: it.m ? 0.5 : 0.04, roughness: it.m ? 0.4 : 0.75, transparent: shell, side: shell ? THREE.DoubleSide : THREE.FrontSide}));
+  m.userData.n = it.n;
+  if (shell) { m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 30), new THREE.LineBasicMaterial({color: 0x8a3a42, transparent: true, opacity: 0.5}))); body.push(m); (it.g === 'cover' ? cover : box).add(m); } else { comps.push(m); box.add(m); }
+}
+const wires = DATA.wires.map(w => { const t = tube(w.p.map(q => V(...q)), w.c); for (const e of [w.p[0], w.p[w.p.length - 1]]) { const s = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), M.sol); s.position.set(...e); t.add(s); } t.userData.w = w; box.add(t); return t; });
+const sock = makeSock(), cam = makeCam(); sock.position.set(XC, BZ0, 9); cam.position.set(XC, BZ0, 19.1); scene.add(sock, cam);
+const trim = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 1, 20), M.gold); scene.add(trim); trim.rotation.x = Math.PI / 2; trim.position.set(15.5, 37, 15);
+const probes = new THREE.Group(); scene.add(probes);
+for (const [c, dy, up] of [[RED, 0, 12], [BLK, -P, -9]]) { const a = V(XC - DX, BZ0 + PT + dy, 19), b = V(XC - DX - 13, BZ0 + PT + dy + up, 44), d = b.clone().sub(a); for (const [r, k0, k1, m] of [[0.4, 0, 0.35, M.sol], [2, 0.35, 1, mat(c)]]) { const q = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length() * (k1 - k0), 18), m); q.quaternion.setFromUnitVectors(V(0, 1, 0), d.clone().normalize()); q.position.copy(a).addScaledVector(d, (k0 + k1) / 2); probes.add(q); } }
+
+// --- etiketler ---
+const labels = $('labels'), lineG = new THREE.Group(); scene.add(lineG); let labs = [], labOn = true;
+const addLab = (t, at, from, c) => { const el = document.createElement('div'); el.className = 'lb'; el.textContent = t; if (c) el.style.setProperty('--c', c); labels.appendChild(el); labs.push({el, v: V(...at)}); if (from) { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(...from), V(...at)]), new THREE.LineBasicMaterial({color: 0x06222e, depthTest: false, transparent: true})); l.renderOrder = 9; lineG.add(l); } };
+const W1 = (x, y, z) => [-x, z, y];   // kamera.py -> sayfa
+const L = {
+  cam() { const B = (x, y, z) => [1000 + x, y, z]; addLab('5V (en üst)', B(-27, 37, 3), B(-DX, PT, 2.4), RED); addLab('GND (hemen altı)', B(-28, 31, 3), B(-DX, PT - P, 2.4), BLK); addLab('Bu pinler boş', B(-26, 20, 3), B(-DX, PT - 5 * P, 2.4)); addLab('3V3 ve VCC: kullanma', B(29, 35, 3), B(DX, PT, 2.4)); addLab('microSD yuvası', B(18, 45, 3), B(5, 39, 3.6)); addLab('Lens', B(26, 28, 8), B(3, 29, 11)); addLab('Flaş LED (IO4)', B(27, 8, 3), B(11, 9.5, 2.5)); addLab('Şerit mandalı', B(-25, 12, 3), B(-7, 16, 3.6)); },
+  prog() { const B = (x, y, z = 6) => [2000 + x, y, z]; addLab('VIN ➜ 5V', B(-12, -12, 8), null, RED); addLab('GND ➜ GND', B(-4, 13), null, BLK); addLab('TX0 ➜ U0T', B(32, 52), null, GRN); addLab('RX0 ➜ U0R', B(4, 47), null, YEL); addLab('EN ➜ GND', B(-58, 22), null, PUR); addLab('IO0 ➜ GND', B(44, 8), B(38, 29), ORG); addLab('DevKit', B(-30, 49)); addLab('ESP32-CAM', B(22, -5)); addLab('USB: bilgisayara', B(-52, -18), B(-34, -14)); },
+  sock() { const B = (x, y, z) => [3000 + x, y, z]; addLab('5V: kırmızı', B(-28, 44, -4), B(-DX, PT, -1), RED); addLab('GND: siyah', B(-30, 25, -4), B(-DX, PT - P, -1), BLK); addLab('8 boş delik sırası', B(0, 45, -2), B(0, 38, -0.2)); addLab('Kesilen kenar 27 mm', B(0, -4, -2)); addLab('Arka yüz (lehim tarafı)', B(24, 8, -2), B(11, 12, -0.5)); },
+  1() { addLab('Pil +', [-38, 101, 22], W1(16, 18.5, 94), RED); addLab('Pil −', [-40, 3, 22], W1(16, 18.5, 12), BLK); addLab('B+', [8, 24, 34], W1(-1.8, 18, 6.5), RED); addLab('B−', [20, 1, 40], W1(-1.8, 25, 6.5), BLK); addLab('USB-C', [48, 8, 20], [30, 8, 21]); addLab('Alt arka çentik', [34, 40, 6], [-1, 9, 9]); },
+  2() { addLab('OUT+', [-10, 14, 30], W1(-1.8, 14.5, 6.5), RED); addLab('OUT−', [-8, 2, 38], W1(-1.8, 28.5, 6.5), BLK); addLab('IN+', [-8, 24, 22], W1(-6.5, 10.3, 11.5), PNK); addLab('IN−', [38, 2, 30], W1(-18.6, 10.3, 11.5), BLK); addLab('Orta bacak', [0, 46, 34], W1(-13.4, 23, 32), RED); addLab('Alt bacak', [-6, 36, 34], W1(-13.4, 23, 28.5), PNK); addLab('Anahtar', [42, 42, 24], [33, 32, 25]); },
+  mt() { addLab('Ayar vidası', [38, 44, 18], [15.5, 37, 15]); addLab('OUT+ (kırmızı uç)', [-8, 52, 14], W1(-6, 10.3, 45), RED); addLab('OUT− (siyah uç)', [34, 54, 14], W1(-19.5, 10.3, 45), BLK); addLab('MT3608', [-8, 30, 12], [5, 28, 9]); },
+  up() { addLab('5V pini (en üst)', [-18, 95, 0], W1(-1.57, 8.6, 87.6), RED); addLab('GND pini', [-20, 80, 0], W1(-1.57, 8.6, 85.06), BLK); addLab('Arka köşe çentiği', [-20, 56, 0], [4.5, 49, 8]); addLab('OUT+', [-12, 40, 4], W1(-6, 10.3, 45), RED); addLab('OUT−', [36, 42, 4], W1(-19.5, 10.3, 45), BLK); },
+  meas() { addLab('5V: kırmızı uç', [-16, 103, 44], null, RED); addLab('GND: siyah uç', [-18, 72, 44], null, BLK); addLab('Ekranda +5,0 V', [16, 100, 24]); addLab('8’li dişi header', [36, 70, 22], [XC + DX, 78, 19]); },
+  fin() { addLab('Lens penceresi', [48, 84, 40], [XC + 5, 81, 34]); addLab('Anahtar', [50, 34, 26], [40, 33, 25]); addLab('USB-C (şarj)', [50, 8, 24], [31, 8, 21]); addLab('Pil', [-42, 60, 30], [-20, 55, 28]); },
+};
+// --- durum ---
+let anim = null, target = V(0, 50, 0), t0 = 0, ghost = true, grow = [];
+const view = (dir, g, d) => { target = V(...g); const k = stage.clientWidth / stage.clientHeight < 1 ? 1.35 : 1, to = V(...dir).normalize().multiplyScalar(d * k).add(target); if (reduce || Math.abs(target.x - controls.target.x) > 500) { camera.position.copy(to); controls.target.copy(target); anim = null; } else anim = {from: camera.position.clone(), to, ft: controls.target.clone(), t0: performance.now()}; };
+const stepView = () => view(STEPS[step].v, STEPS[step].g, STEPS[step].d);
+const setGhost = () => { for (const m of body) { m.material.opacity = ghost ? 0.15 : 1; m.material.depthWrite = !ghost; } $('t-body').setAttribute('aria-pressed', String(ghost)); };
+onStep = () => {
+  t0 = performance.now(); grow = []; const S = STEPS[step], n = S.n || 0, ins = !S.sc;
+  for (const k in SC) SC[k].visible = S.sc === k;
+  box.visible = ins; cover.visible = !!S.cover; sock.visible = ins && n >= 3; cam.visible = n === 5; probes.visible = n === 4; trim.visible = ins && n >= 2;
+  for (const m of comps) { const hl = (S.hl || []).includes(m.userData.n); m.visible = !(n === 1 && (m.userData.n === MT || m.userData.n === SW)); m.material.emissive.set(hl ? '#ff2e7e' : '#000'); m.material.emissiveIntensity = hl ? 0.12 : 0; }
+  for (const t of wires) { const s = t.userData.w.s, now = s === n || n >= 4; t.visible = n >= s; t.material.opacity = now ? 1 : 0.35; t.material.depthWrite = now; t.geometry.setDrawRange(0, Infinity); if (s === n && !reduce) grow.push(t); }
+  labels.innerHTML = ''; labs = []; lineG.clear(); const k = S.lab || S.n; if (L[k]) L[k](); lineG.visible = labOn; labels.style.display = labOn ? '' : 'none';
+  setGhost(); stepView();
+};
+$('v-step').onclick = stepView; $('v-front').onclick = () => STEPS[step].sc ? view([0, 0, 1], STEPS[step].g, STEPS[step].d) : view([0, 0, 1], [0, 52, 18], 290);
+$('t-body').onclick = () => { ghost = !ghost; setGhost(); };
+$('t-lab').onclick = () => { labOn = !labOn; $('t-lab').setAttribute('aria-pressed', String(labOn)); lineG.visible = labOn; labels.style.display = labOn ? '' : 'none'; };
+const resize = () => { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+new ResizeObserver(resize).observe(stage); resize(); render();
+const ease = t => t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2, pv = V(0, 0, 0), cl = t => Math.min(1, Math.max(0, t));
+const loop = now => {
+  if (anim) { const t = cl((now - anim.t0) / 900), k = ease(t); camera.position.lerpVectors(anim.from, anim.to, k); controls.target.lerpVectors(anim.ft, target, k); if (t === 1) anim = null; }
+  const el = reduce ? 99 : (now - t0) / 1000, n = STEPS[step].n;
+  for (const t of grow) t.geometry.setDrawRange(0, Math.floor(t.userData.n * ease(cl((el - 0.6) / 1.8)) / 54) * 54);
+  cam.position.z = 19.1 + (n === 5 ? 45 * (1 - ease(cl((el - 0.8) / 1.2))) : 0); cover.position.y = n === 5 ? 125 * (1 - ease(cl((el - 2.6) / 2))) : 0;
+  controls.update(); renderer.render(scene, camera);
+  const w = stage.clientWidth, h = stage.clientHeight;
+  for (const b of labs) { pv.copy(b.v).project(camera); const ow = b.el.offsetWidth / 2 + 6; b.el.style.left = Math.min(w - ow, Math.max(ow, (pv.x + 1) / 2 * w)) + 'px'; b.el.style.top = ((1 - pv.y) / 2 * h) + 'px'; }
+  requestAnimationFrame(loop);
+};
+requestAnimationFrame(loop);
+window.__go = go;
+}
+</script>
+</body>
+</html>

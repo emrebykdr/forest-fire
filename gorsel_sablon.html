@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sensör Düğümü Kutusu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: technical assembly sheet for a student prototype
+   IDEA an exploded assembly drawing with its numbered parts list, one sheet per enclosure
+   PICTURE the live 3D enclosure with every module inside, orbitable, cover off
+   COLOUR ice ground, deep ink, one hot pink for the selected part
+   TYPE Space Grotesk 700 display + Inter text
+   LAYOUT title, product switch and key figures across the top; viewer left, parts list right; phone: title, viewer, controls, list */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--panel:light-dark(#f6fbfd,#0b2d3a);--stage:light-dark(#eef8fb,#082733);--ink:light-dark(#06222e,#e2f1f6);--mute:light-dark(#3f5f6b,#9cbcc7);--line:light-dark(#b9d7e1,#1d4656);--acc:#ff2e7e}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.wrap{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:end;justify-content:space-between}
+h1{font:700 clamp(32px,4.4vw,48px)/1.05 "Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.lede{margin:8px 0 12px;color:var(--mute);max-width:58ch}
+.prod{display:inline-flex;border:1px solid var(--ink);border-radius:22px;padding:3px;gap:3px;flex-wrap:wrap}
+.prod button{font:600 15px/1 Inter,sans-serif;min-height:40px;padding:0 16px;border:0;border-radius:19px;background:transparent;color:var(--ink);cursor:pointer}
+.prod button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+.figs{display:grid;grid-template-columns:repeat(4,auto);gap:4px 28px}
+.figs b{display:block;font:700 22px/1.2 "Space Grotesk",Inter,sans-serif;white-space:nowrap}
+.figs span{font-size:13px;color:var(--mute)}
+.main{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:20px;margin-top:20px}
+.stage{position:relative;background:var(--stage);border:1px solid var(--line);border-radius:14px;overflow:hidden;height:clamp(440px,72vh,760px)}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.bar{position:absolute;left:12px;right:12px;top:12px;display:flex;flex-wrap:wrap;gap:8px;z-index:2;pointer-events:none}
+.bar>*{pointer-events:auto}
+.chip{font:500 14px/1 Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.chip:focus-visible,.row:focus-visible,.prod button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.views{position:absolute;left:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:6px;z-index:2}
+.views .chip{min-height:36px;font-size:13px}
+.msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:15px;padding:20px;text-align:center}
+.tip{position:absolute;z-index:3;pointer-events:none;background:var(--ink);color:var(--panel);font-size:13px;padding:6px 10px;border-radius:8px;white-space:nowrap;opacity:0;transform:translate(-50%,-140%)}
+.sel{position:absolute;right:12px;bottom:12px;z-index:2;background:var(--acc);color:#fff;font:600 14px/1.3 Inter,sans-serif;padding:8px 12px;border-radius:10px;max-width:60%;display:none}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 18px 8px;align-self:start}
+aside h2{font:700 20px/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 4px}
+aside p.h{margin:0 0 12px;color:var(--mute);font-size:14px}
+.list{list-style:none;margin:0;padding:0}
+.row{display:grid;grid-template-columns:28px 14px minmax(0,1fr);gap:10px;align-items:start;padding:9px 6px;border-top:1px solid var(--line);cursor:pointer;border-radius:6px}
+.row:hover{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.row.on{background:color-mix(in srgb,var(--acc) 16%,transparent)}
+.row .no{font:700 14px/1.4 "Space Grotesk",sans-serif;color:var(--mute);text-align:right;font-variant-numeric:tabular-nums}
+.row .sw{width:14px;height:14px;border-radius:3px;margin-top:4px;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent)}
+.row b{display:block;font-weight:600;font-size:15px;line-height:1.35}
+.row small{display:block;color:var(--mute);font-size:13px;line-height:1.4}
+.notes{max-width:1240px;margin:20px auto 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;font-size:15px}
+.notes div{border-top:2px solid var(--ink);padding-top:10px}
+.notes b{display:block;font:700 16px/1.3 "Space Grotesk",sans-serif;margin-bottom:4px}
+.fine{max-width:1240px;margin:18px auto 0;color:var(--mute);font-size:13px}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.notes{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.figs{grid-template-columns:repeat(2,auto)}.stage{height:440px}.sel{max-width:calc(100% - 24px);left:12px;right:auto;bottom:60px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="band">
+<header class="wrap">
+  <div>
+    <h1>Orman yangını prototip kutuları</h1>
+    <p class="lede" id="lede">Sürükleyip döndürün, bir parçaya dokunup adını görün.</p>
+    <div class="prod" role="group" aria-label="Kutu seçimi">
+      <button id="p-node" data-p="node" aria-pressed="true">Sensör düğümü</button>
+      <button id="p-cam" data-p="cam" aria-pressed="false">Kamera (ESP32-CAM)</button>
+    </div>
+  </div>
+  <div class="figs" id="figs"></div>
+</header>
+<div class="wrap main">
+  <div class="stage" id="stage">
+    <div class="msg" id="msg">3B model yükleniyor…</div>
+    <div class="bar">
+      <button class="chip" id="t-cover" aria-pressed="false">Ön kapak</button>
+      <button class="chip" id="t-plate" aria-pressed="true">Arka plaka</button>
+      <button class="chip" id="t-ghost" aria-pressed="false">Gövde saydam</button>
+      <button class="chip" id="t-exp" aria-pressed="false">Patlat</button>
+    </div>
+    <div class="views" id="views"></div>
+    <div class="tip" id="tip"></div>
+    <div class="sel" id="sel"></div>
+  </div>
+  <aside>
+    <h2>Parça listesi</h2>
+    <p class="h">Satıra dokununca parça modelde vurgulanır. Yönler kutuya önden bakılarak verildi.</p>
+    <ol class="list" id="list"></ol>
+  </aside>
+</div>
+<div class="notes" id="notes"></div>
+<p class="fine">Elektronik parçalar yaygın modül ölçülerine göre temsili kutulardır, kablolar çizilmedi. Kutu parçaları kutu.py ve kamera.py'deki STL'lerle aynı geometridir.</p>
+</div>
+<script type="application/json" id="geo">__DATA__</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const DATA = JSON.parse(document.getElementById('geo').textContent);
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CFG = {
+  node: {
+    lede: 'ESP32, DHT22, MQ-2, IR alev sensörü ve 2×18650 pil, üç hazneye yerleşmiş hâliyle. Sürükleyip döndürün, bir parçaya dokunup adını görün.',
+    notes: [
+      ['Üst hazne: pil', '2×18650 yatağı paralel bağlanır (3,7 V). Seri yatak 7,4 V verir, TP4056 ve MT3608 ile çalışmaz.'],
+      ['Orta hazne: elektronik', 'ESP32, dişi header\'lı 4×6 cm pertinaksa takılır; pertinaks yandan kızağa sürülür. TP4056 ve MT3608 tabanda.'],
+      ['Alt hazne: sensörler', 'Ara duvar MQ-2\'nin ısıtıcısını DHT22 ve alev sensöründen ayırır. Alev diyotu kapaktaki 10 mm pencereden 15° aşağı bakar.']
+    ],
+    parts: {
+      'Gövde': 'üç hazneli, sırtüstü basılır',
+      'Arka plaka': 'ağaca kelepçeyle bağlanır, iki kırlangıçkuyruk ray',
+      'Ön kapak': 'üstten kanallara sürülür, ızgaralı',
+      'Taşıyıcı pertinaks + dişi header': '4×6 cm, kızağa yandan sürülür',
+      'ESP32 DevKit (WROOM-32U)': 'header\'a takılı, USB deliği sağ yanda',
+      'DHT22 sıcaklık-nem': 'alt hazne, sağ bölme',
+      'MQ-2 gaz sensörü': 'alt hazne, sol bölme',
+      'Gerilim bölücü (10k/20k)': 'MQ-2 bölmesi, ara duvarda',
+      'Alev sensörü (LM393, IR)': 'sağ bölme, kapakta 10 mm pencere',
+      '2×18650 pil yatağı (paralel)': 'üst hazne, köpük bantla',
+      'TP4056 USB-C şarj': 'tabanda, USB-C deliği sol yanda',
+      'MT3608 5 V yükseltici': 'tabanda, çıkış 5 V\'a ayarlanır',
+      'Güç anahtarı (MTS-102)': 'sol yan, OUT+ ile MT3608 arası',
+      '2.4 GHz anten (RP-SMA)': 'sol yan duvar'
+    }
+  },
+  cam: {
+    lede: 'Pilli ESP32-CAM kutusu: solda 18650, sağ üstte kamera, sağ altta şarj ve 5 V devresi. Dışarıdan USB-C ile de beslenir, yandaki anahtarla kapanır.',
+    notes: [
+      ['Güç yolu', '18650 → TP4056 (B+/B−) → OUT+ → anahtar → MT3608 → 5 V → ESP32-CAM 5V/GND. MT3608\'i bağlamadan önce trimpotla 5,0 V\'a ayarlayın.'],
+      ['Dış besleme', 'Sağ yandaki USB-C\'ye 5 V adaptör takılınca pil şarj olur, kamera çalışmaya devam eder. Anahtar kapalıyken de şarj olur.'],
+      ['Kart ve lens', 'ESP32-CAM dişi header\'lı pertinaksa takılır, MB programlayıcı kutuda değil (tezgâhta MB ile ya da OTA ile yükleyin). Lens yüksekliğini ölçüp kamera.py\'de LENS_DZ\'ye yazın.']
+    ],
+    parts: {
+      'Gövde': 'iki bölme, sağ yanda USB-C, anahtar ve havalandırma',
+      'Arka plaka': 'tek ray, yan kayış yarıkları, 4 havşalı M4',
+      'Ön kapak': 'üstten sürülür, konik lens penceresi',
+      'Soket pertinaks (dişi header)': 'arka duvara köpük bantla, raf üstünde',
+      'ESP32-CAM': 'pertinaksın header\'ına takılı',
+      'OV2640 kamera': 'lens ucu kapağa 2 mm',
+      '1×18650 pil yatağı': 'sol bölme, dik, köpük bantla',
+      'TP4056 USB-C şarj': 'tabanda, USB-C sağ yanda',
+      'MT3608 5 V yükseltici': 'arka duvarda dik, çıkış 5,0 V',
+      'Güç anahtarı (MTS-102)': 'sağ yan, OUT+ ile MT3608 arası'
+    }
+  }
+};
+
+let prod = location.hash === '#kamera' ? 'cam' : 'node';
+const renderInfo = () => {
+  const D = DATA[prod], C = CFG[prod];
+  const names = [];
+  for (const it of D.items) if (!names.some(n => n[0] === it.n)) names.push([it.n, it.c]);
+  const comps = new Set(D.items.filter(i => i.g === 'comp').map(i => i.n)).size;
+  const m = D.meta;
+  $('lede').textContent = C.lede;
+  $('figs').innerHTML = [
+    [`${Math.round(m.w)} × ${Math.round(m.d)} × ${Math.round(m.h)} mm`, 'gövde dış ölçüsü'],
+    ['3', 'baskı parçası'], [String(comps), 'iç bileşen'], [`~${m.vol} cm³`, 'toplam malzeme']
+  ].map(f => `<div><b>${esc(f[0])}</b><span>${esc(f[1])}</span></div>`).join('');
+  $('list').innerHTML = names.map(([n, c], k) =>
+    `<li class="row" tabindex="0" data-n="${esc(n)}"><span class="no">${k + 1}</span><span class="sw" style="background:${esc(c)}"></span><span><b>${esc(n)}</b><small>${esc(C.parts[n] || '')}</small></span></li>`).join('');
+  $('notes').innerHTML = C.notes.map(([h, t]) => `<div><b>${esc(h)}</b>${esc(t)}</div>`).join('');
+  document.querySelectorAll('.prod button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.p === prod)));
+  document.title = prod === 'cam' ? 'Kamera Kutusu' : 'Sensör Düğümü Kutusu';
+};
+renderInfo();
+
+const stage = $('stage'), msg = $('msg');
+if (!window.THREE || !THREE.OrbitControls) {
+  msg.textContent = '3B kütüphanesi yüklenemedi. İnternet bağlantısını kontrol edip sayfayı yenileyin.';
+  document.querySelector('.prod').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) { prod = b.dataset.p; renderInfo(); } });
+} else {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  stage.prepend(renderer.domElement);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(30, 1, 1, 6000);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.12;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a99a3, 0.85));
+  const key = new THREE.DirectionalLight(0xffffff, 0.95); key.position.set(160, 260, -220); scene.add(key);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.35); fill.position.set(-200, 80, 180); scene.add(fill);
+
+  const dec = (b64, T) => { const s = atob(b64), u = new Uint8Array(s.length); for (let k = 0; k < s.length; k++) u[k] = s.charCodeAt(k); return new T(u.buffer); };
+  const groups = {body: new THREE.Group(), plate: new THREE.Group(), cover: new THREE.Group(), comp: new THREE.Group()};
+  Object.values(groups).forEach(g => scene.add(g));
+  const lineMat = new THREE.LineBasicMaterial({transparent: true, opacity: 0.4});
+  const setInk = () => { lineMat.color.set(getComputedStyle(document.body).color); };
+  setInk();
+  new MutationObserver(setInk).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', setInk);
+
+  const cache = {};
+  let meshes = [], target = new THREE.Vector3(), R = 360, EXP = [70, 80];
+  const buildMeshes = p => {
+    const list = [];
+    for (const it of DATA[p].items) {
+      let geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(dec(it.p, Float32Array), 3));
+      geo.setIndex(new THREE.BufferAttribute(dec(it.i, it.w === 16 ? Uint16Array : Uint32Array), 1));
+      geo = geo.toNonIndexed();
+      geo.computeVertexNormals();
+      const mat = new THREE.MeshStandardMaterial({color: it.c, metalness: it.m ? 0.65 : 0.04, roughness: it.m ? 0.38 : 0.72});
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.userData = {n: it.n, g: it.g};
+      if (it.g !== 'comp') mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), lineMat));
+      list.push(mesh);
+    }
+    return list;
+  };
+
+  const VIEWS = [
+    ['Üç çeyrek', [0.55, 0.38, -0.78]], ['Önden', [0, 0.05, -1]], ['Sol yan', [1, 0.1, -0.05]],
+    ['Üstten', [0.02, 1, -0.12]], ['Arkadan', [-0.45, 0.25, 0.9]]
+  ];
+  let anim = null;
+  const goView = (dir, instant) => {
+    const v = new THREE.Vector3(...dir).normalize().multiplyScalar(R).add(target);
+    if (instant || reduce) { anim = null; camera.position.copy(v); controls.target.copy(target); return; }
+    anim = {from: camera.position.clone(), to: v, t0: performance.now(), ft: controls.target.clone()};
+  };
+  $('views').innerHTML = VIEWS.map((v, k) => `<button class="chip" data-v="${k}">${v[0]}</button>`).join('');
+  $('views').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) goView(VIEWS[+b.dataset.v][1]); });
+
+  const state = {cover: false, plate: true, ghost: false, exp: 0, expTo: 0};
+  const apply = () => {
+    groups.cover.visible = state.cover;
+    groups.plate.visible = state.plate;
+    for (const m of groups.body.children) {
+      m.material.transparent = state.ghost; m.material.opacity = state.ghost ? 0.2 : 1; m.material.depthWrite = !state.ghost;
+      m.material.needsUpdate = true;
+    }
+  };
+  const tog = (id, k) => $(id).addEventListener('click', () => {
+    if (k === 'exp') state.expTo = state.expTo ? 0 : 1; else state[k] = !state[k];
+    $(id).setAttribute('aria-pressed', String(k === 'exp' ? !!state.expTo : state[k]));
+    if (k === 'exp' && state.expTo && !state.cover) { state.cover = true; $('t-cover').setAttribute('aria-pressed', 'true'); }
+    apply();
+  });
+  tog('t-cover', 'cover'); tog('t-plate', 'plate'); tog('t-ghost', 'ghost'); tog('t-exp', 'exp');
+
+  let selected = null;
+  const ACC = new THREE.Color('#ff2e7e'), NONE = new THREE.Color(0);
+  const select = n => {
+    selected = selected === n ? null : n;
+    for (const m of meshes) {
+      const on = m.userData.n === selected;
+      m.material.emissive.copy(on ? ACC : NONE);
+      m.material.emissiveIntensity = on ? 0.55 : 0;
+    }
+    document.querySelectorAll('.row').forEach(r => r.classList.toggle('on', r.dataset.n === selected));
+    const s = $('sel'); s.style.display = selected ? 'block' : 'none'; s.textContent = selected || '';
+    if (selected === 'Ön kapak' && !state.cover) $('t-cover').click();
+    if (selected === 'Arka plaka' && !state.plate) $('t-plate').click();
+  };
+  $('list').addEventListener('click', e => { const r = e.target.closest('.row'); if (r) select(r.dataset.n); });
+  $('list').addEventListener('keydown', e => { const r = e.target.closest('.row'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(r.dataset.n); } });
+
+  const show = p => {
+    prod = p;
+    if (!cache[p]) cache[p] = buildMeshes(p);
+    Object.values(groups).forEach(g => { while (g.children.length) g.remove(g.children[0]); });
+    meshes = cache[p];
+    for (const m of meshes) groups[m.userData.g].add(m);
+    selected = null; select(null); selected = null;
+    $('sel').style.display = 'none';
+    EXP = DATA[p].meta.exp;
+    const box = new THREE.Box3().setFromObject(groups.body);
+    const size = box.getSize(new THREE.Vector3());
+    target = box.getCenter(new THREE.Vector3()).add(new THREE.Vector3(0, size.y * 0.08, 0));
+    R = Math.max(size.x, size.y, size.z) * 2.5 + 60;
+    renderInfo();
+    apply();
+    goView(VIEWS[0][1], true);
+    try { history.replaceState(null, '', p === 'cam' ? '#kamera' : '#dugum'); } catch (e) {}
+  };
+  document.querySelector('.prod').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b && b.dataset.p !== prod) show(b.dataset.p); });
+  addEventListener('hashchange', () => { const p = location.hash === '#kamera' ? 'cam' : 'node'; if (p !== prod) show(p); });
+
+  const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), tip = $('tip');
+  const pick = e => {
+    const r = renderer.domElement.getBoundingClientRect();
+    ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ptr, camera);
+    const vis = meshes.filter(m => m.parent && m.parent.visible && !(state.ghost && m.userData.g === 'body'));
+    return {hit: ray.intersectObjects(vis, false)[0], x: e.clientX - r.left, y: e.clientY - r.top};
+  };
+  renderer.domElement.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse' || e.buttons) { tip.style.opacity = 0; return; }
+    const p = pick(e);
+    if (p.hit) { tip.textContent = p.hit.object.userData.n; tip.style.left = p.x + 'px'; tip.style.top = p.y + 'px'; tip.style.opacity = 1; }
+    else tip.style.opacity = 0;
+  });
+  renderer.domElement.addEventListener('pointerleave', () => { tip.style.opacity = 0; });
+  let down = null;
+  renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+  renderer.domElement.addEventListener('pointerup', e => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+    const p = pick(e);
+    if (p.hit) select(p.hit.object.userData.n); else if (selected) select(selected);
+  });
+
+  const resize = () => {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    renderer.setSize(w, h, false); camera.aspect = w / h;
+    camera.fov = w < 520 ? 40 : 30; camera.updateProjectionMatrix();
+  };
+  const ro = new ResizeObserver(resize); ro.observe(stage); resize();
+  show(prod);
+  msg.remove();
+
+  const ease = t => t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2;
+  const loop = now => {
+    if (anim) {
+      const t = Math.min(1, (now - anim.t0) / 650), k = ease(t);
+      camera.position.lerpVectors(anim.from, anim.to, k);
+      controls.target.lerpVectors(anim.ft, target, k);
+      if (t === 1) anim = null;
+    }
+    state.exp += (state.expTo - state.exp) * (reduce ? 1 : 0.12);
+    groups.plate.position.z = EXP[0] * state.exp;
+    groups.cover.position.z = -EXP[1] * state.exp;
+    controls.update();
+    renderer.render(scene, camera);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+}
+</script>
+</body>
+</html>
