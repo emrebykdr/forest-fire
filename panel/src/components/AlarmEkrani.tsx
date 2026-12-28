@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { Flame, Minimize2 } from "lucide-react"
 import type { DugumDurum } from "@/lib/veri"
+import type { Bildirim } from "@/lib/kamera"
 import { DUZEY_AD, once, sayi } from "@/lib/bicim"
 
 const SES_SN = 5 // siren ve yanip sonme
@@ -67,6 +68,7 @@ export function useAlarmFazi(adlar: string[], cal: (sn: number) => void, durdur:
 export function AlarmEkrani({
   faz,
   alarmlar,
+  ihbarlar,
   deneme,
   demo,
   simdi,
@@ -74,6 +76,7 @@ export function AlarmEkrani({
 }: {
   faz: AlarmFazi
   alarmlar: DugumDurum[]
+  ihbarlar: Bildirim[]
   deneme: boolean
   demo: boolean
   simdi: number
@@ -109,7 +112,14 @@ export function AlarmEkrani({
           >
             <Flame className={"mx-auto size-20" + (faz === "sesli" ? " alarm-nabiz" : "")} strokeWidth={1.5} aria-hidden />
             <h2 className={"baslik mt-3 text-4xl md:text-6xl" + (faz === "sesli" ? " alarm-nabiz" : "")}>Yangın alarmı</h2>
-            {deneme && !alarmlar.length ? (
+            {ihbarlar.length > 0 && (
+              <div className="mt-5">
+                <div className="text-2xl font-semibold">Kamera yangın tespit etti</div>
+                {!!ihbarlar[0].foto && <img src={`/api/bildirim/${ihbarlar[0].id}/foto`} alt="Yangın tespit edilen görüntü" className="mx-auto mt-3 max-h-52 rounded-lg" />}
+                <a href="#/itfaiye" className="mt-3 inline-block underline underline-offset-4">İtfaiye ekranında ihbar açıldı (simülasyon)</a>
+              </div>
+            )}
+            {deneme && !alarmlar.length && !ihbarlar.length ? (
               <p className="mt-4 text-xl">Bu bir denemedir, gerçek alarm yok.</p>
             ) : (
               alarmlar.map((d) => (
@@ -141,18 +151,18 @@ export function AlarmEkrani({
 }
 
 /** Buyuk uyari kapandiktan sonra sol ustte kalan isaret; tiklayinca yeniden buyur. */
-export function AlarmIkonu({ alarmlar, buyut }: { alarmlar: DugumDurum[]; buyut: () => void }) {
+export function AlarmIkonu({ adlar, buyut }: { adlar: string[]; buyut: () => void }) {
   return (
     <motion.button
       initial={{ scale: 0 }}
       animate={{ scale: 1 }}
       transition={{ delay: 0.35, duration: 0.25 }}
       onClick={buyut}
-      aria-label={`Etkin yangın alarmı: ${alarmlar.map((d) => d.dugum).join(", ")}. Büyüt`}
+      aria-label={`Etkin yangın alarmı: ${adlar.join(", ")}. Büyüt`}
       className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#c42626] px-2.5 text-sm font-semibold text-white hover:bg-[#a81f1f]"
     >
       <Flame className="alarm-nabiz size-5" aria-hidden />
-      {alarmlar.map((d) => d.dugum).join(", ")}
+      {adlar.join(", ")}
     </motion.button>
   )
 }

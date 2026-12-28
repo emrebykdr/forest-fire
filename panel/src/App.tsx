@@ -2,11 +2,12 @@ import { lazy, Suspense, useEffect, useState } from "react"
 import { MotionConfig, motion } from "motion/react"
 import { BellRing, LayoutDashboard, Map as HaritaIkonu, Moon, Radio, ShieldCheck, Siren, Sun, Trees, Video, Volume2, VolumeX } from "lucide-react"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { CanliBaglam, sistemOzeti, useCanliKaynak, useSimdi, yasHesapla } from "@/lib/veri"
+import { CanliBaglam, sistemOzeti, useCanli, useCanliKaynak, useSimdi, yasHesapla } from "@/lib/veri"
 import { cn } from "@/lib/utils"
 import { saat } from "@/lib/bicim"
 import { AlarmEkrani, AlarmIkonu, useAlarmFazi } from "@/components/AlarmEkrani"
 import { useSiren } from "@/lib/siren"
+import { useYeniIhbarlar } from "@/lib/kamera"
 import GenelBakis from "@/sayfalar/GenelBakis"
 
 // genel bakis ilk acilista lazim; digerleri tiklaninca yuklenir
@@ -64,23 +65,33 @@ function Saat({ fark }: { fark: number }) {
 
 export default function App() {
   const canli = useCanliKaynak()
+  return (
+    <CanliBaglam.Provider value={canli}>
+      <Govde />
+    </CanliBaglam.Provider>
+  )
+}
+
+function Govde() {
+  const canli = useCanli()
   const [yol, arg, git] = useHash()
   const [koyu, temaDegis] = useTema()
   const { durum, bagli } = canli
   const simdi = useSimdi()
   const oz = durum ? sistemOzeti(durum, canli.saatFarki, simdi) : null
-  const alarm = (oz?.alarm ?? 0) > 0
+  const ihbarlar = useYeniIhbarlar(simdi + canli.saatFarki)
+  const alarm = (oz?.alarm ?? 0) > 0 || ihbarlar.length > 0
   const alarmlar = (durum?.dugumler ?? []).filter(
     (d) => (d.duzey === "ORTA" || d.duzey === "YUKSEK") && yasHesapla(d, canli.saatFarki, simdi).cevrimici,
   )
   const siren = useSiren()
-  const uyari = useAlarmFazi(alarmlar.map((d) => d.dugum), siren.cal, siren.durdur)
+  const uyari = useAlarmFazi([...alarmlar.map((d) => d.dugum), ...ihbarlar.map((b) => `ihbar-${b.id}`)], siren.cal, siren.durdur)
   const sayfa = SAYFALAR.find((s) => s.yol === yol)!
   const kaynaklar = durum ? Object.entries(durum.kaynaklar) : []
   const kaynakAcik = kaynaklar.some(([, k]) => k.durum === "BAGLI" || k.durum === "DINLIYOR")
 
   return (
-    <CanliBaglam.Provider value={canli}>
+    <>
       <TooltipProvider>
         <a
           href="#icerik"
@@ -155,12 +166,12 @@ export default function App() {
                 alarm ? "border-duzey-orta/40 bg-zemin-orta" : "bg-card",
               )}
             >
-              {uyari.faz === "ikon" && alarmlar.length > 0 && <AlarmIkonu alarmlar={alarmlar} buyut={uyari.buyut} />}
+              {uyari.faz === "ikon" && alarm && <AlarmIkonu adlar={[...alarmlar.map((d) => d.dugum), ...(ihbarlar.length ? ["Kamera"] : [])]} buyut={uyari.buyut} />}
               <h1 className="baslik shrink-0 text-xl tracking-[-0.01em]">{sayfa.ad}</h1>
               <span className="hidden h-5 border-l md:block" aria-hidden />
               {alarm ? (
                 <span className="etiket-mono hidden items-center gap-1.5 whitespace-nowrap text-metin-orta uppercase lg:inline-flex">
-                  {oz!.alarm} düğümde alarm
+                  {[oz?.alarm ? `${oz.alarm} düğümde alarm` : "", ihbarlar.length ? "kamera yangın gördü" : ""].filter(Boolean).join(" · ")}
                 </span>
               ) : (
                 <span className="etiket-mono hidden text-foreground uppercase sm:inline">
@@ -251,6 +262,7 @@ export default function App() {
           <AlarmEkrani
             faz={uyari.faz}
             alarmlar={alarmlar}
+            ihbarlar={ihbarlar}
             deneme={uyari.deneme}
             demo={!!durum?.demo}
             simdi={simdi + canli.saatFarki}
@@ -258,6 +270,6 @@ export default function App() {
           />
         </MotionConfig>
       </TooltipProvider>
-    </CanliBaglam.Provider>
+    </>
   )
 }

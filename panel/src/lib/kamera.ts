@@ -15,8 +15,8 @@ export interface Bildirim {
   id: number
   zaman: number
   deneme: number
-  dugum: string
-  sensor: { neden?: string; duzey?: string; zaman: number; T?: number | null; H?: number | null; gaz_mv?: number | null; alev_mv?: number | null }
+  dugum: string | null // null: ihbari kamera tek basina acti
+  sensor: { neden?: string; duzey?: string; zaman?: number; T?: number | null; H?: number | null; gaz_mv?: number | null; alev_mv?: number | null }
   kamera: KameraKare
   konum: { lat: number; lon: number } | null
   kime: string[]
@@ -62,4 +62,11 @@ export function useBildirimler() {
     }
   }, [dinle, bagli])
   return liste
+}
+
+const YENI_MS = 120_000
+
+/** Son 2 dakikada acilan, teslim alinmamis gercek ihbarlar: panelde alarm calar. */
+export function useYeniIhbarlar(simdi: number) {
+  return (useBildirimler() ?? []).filter((b) => !b.deneme && !b.teslim && simdi - b.zaman < YENI_MS)
 }

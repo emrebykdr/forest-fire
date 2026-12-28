@@ -35,20 +35,20 @@ function Kart({ b }: { b: Bildirim }) {
             </div>
             <div>
               <dt className="text-muted-foreground">Konum</dt>
-              <dd className="font-medium">{b.konum ? `${b.konum.lat.toFixed(5)}, ${b.konum.lon.toFixed(5)}` : `${b.dugum} kutusunun konumu girilmemiş`}</dd>
+              <dd className="font-medium">{b.konum ? `${b.konum.lat.toFixed(5)}, ${b.konum.lon.toFixed(5)}` : b.dugum ? `${b.dugum} kutusunun konumu girilmemiş` : "Kameranın konumu kayıtlı değil"}</dd>
             </div>
             <div>
               <dt className="text-muted-foreground">Sensör alarmı</dt>
               <dd className="flex flex-wrap items-center gap-2 font-medium">
-                {b.dugum} {s.duzey && <DuzeyRozeti duzey={s.duzey as Duzey} />} {s.neden && turkce(s.neden)}
+                {b.dugum ?? "Yok, ihbarı kamera tek başına açtı"} {s.duzey && <DuzeyRozeti duzey={s.duzey as Duzey} />} {s.neden && turkce(s.neden)}
               </dd>
             </div>
-            <div>
+            {b.dugum && <div>
               <dt className="text-muted-foreground">Ölçümler</dt>
               <dd className="sayi font-medium">
                 {sayi(s.T, 1)} °C · nem %{sayi(s.H, 1)} · gaz {sayi(s.gaz_mv)} mV · alev {sayi(s.alev_mv)} mV
               </dd>
-            </div>
+            </div>}
           </dl>
           <div className="max-w-sm">
             <p className="mb-2 text-[13px] text-muted-foreground">Kameranın verdiği skorlar</p>
@@ -81,7 +81,7 @@ export default function Itfaiye() {
         <div>
           <h2 className="baslik text-lg tracking-[-0.01em]">Sanal itfaiye ekranı</h2>
           <p className="mt-1 max-w-3xl text-[13px] text-muted-foreground">
-            Bu bir simülasyondur, ihbarlar gerçek itfaiyeye gönderilmez. Sensör alarmıyla kameranın yangın tespiti birbirine yakın zamanda gelirse burada ihbar açılır.
+            Bu bir simülasyondur, ihbarlar gerçek itfaiyeye gönderilmez. Kamera en az 5 saniye kesintisiz yangın tespit ederse ihbar açılır. Sensör alarmı da varsa beklemeden açılır. Aynı olay için 10 dakika içinde ikinci ihbar açılmaz.
           </p>
         </div>
       </section>
