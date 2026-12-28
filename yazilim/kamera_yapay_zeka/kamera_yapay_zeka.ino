@@ -76,7 +76,7 @@ bool kameraBaslat() {
   c.pin_reset = -1;
   c.xclk_freq_hz = 20000000;
   c.pixel_format = PIXFORMAT_JPEG;
-  c.jpeg_quality = 12;
+  c.jpeg_quality = internetAcik() ? 18 : 12;   // buyuk sayi = kucuk foto; internette hiz icin
   c.frame_size = psramFound() ? FRAMESIZE_VGA : FRAMESIZE_QVGA;
   c.fb_location = psramFound() ? CAMERA_FB_IN_PSRAM : CAMERA_FB_IN_DRAM;
   c.fb_count = psramFound() ? 3 : 1;
@@ -148,7 +148,6 @@ bool cikarim() {
     rgbBoy = rgb ? gerek : 0;
   }
   bool ok = rgb && fmt2rgb888(fb->buf, fb->len, fb->format, rgb);
-  if (ok) netFotoAl(fb->buf, fb->len);   // skorlarla ayni kare gider
   esp_camera_fb_return(fb);
   if (!ok) { Serial.println("Kare cozulemedi."); return false; }
 

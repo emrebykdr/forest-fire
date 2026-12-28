@@ -29,7 +29,7 @@ function SunucudanKamera({ k }: { k: ReturnType<typeof useKamera> }) {
             <span className={cn("size-2 rounded-full", k.canli ? "bg-duzey-normal" : "bg-cizgi")} aria-hidden />
             ESP32-CAM
           </h2>
-          <span className="etiket-mono text-muted-foreground">{k.canli ? "Canlı, 2-3 saniyede bir kare" : `Kamera sessiz, son veri ${once(k.yas)}`}</span>
+          <span className="etiket-mono text-muted-foreground">{k.canli ? "Canlı" : `Kamera sessiz, son veri ${once(k.yas)}`}</span>
         </div>
         <div className="relative flex aspect-[4/3] items-center justify-center bg-[#0f1512]">
           {k.foto ? (

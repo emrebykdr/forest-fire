@@ -26,6 +26,8 @@ ALARM_MS = 120_000        # sensor alarmi bu kadar sure gecerli sayilir
 GORUNTU_MS = 60_000       # kameranin dogrulamasi bu kadar sure gecerli sayilir
 TEKRAR_MS = 600_000       # ayni olay icin ikinci bildirim acilmaz
 KAYNAK = "kamera"
+IZLENIYOR_SN = 10          # son bu surede panelden goruntu istendiyse kamera hizli gonderir
+HIZLI_MS, YAVAS_MS = 200, 3000
 KIME = ["Bitlis Belediyesi İtfaiyesi"]
 
 SEMA = """
@@ -57,6 +59,7 @@ class KameraKayit:
         self.dogru: dict | None = None          # kameranin son dogrulamasi
         self.dogru_foto = b""
         self.canli, self.acik = 0.0, False
+        self.izlenme = float("-inf")
         with merkez.db.kilit:
             merkez.db.db.execute(SEMA)
             merkez.db.db.commit()
@@ -112,13 +115,13 @@ class KameraKayit:
         self.m.yayinla({"tip": "olay", "id": oid, "dugum": s["dugum"], "tur": "itfaiye_sanal", "alis": simdi, "ayrinti": ayr})
         self.m.yayinla({"tip": "bildirim"})
 
-    def _isle(self, k: Kare):
-        foto = b""
+    def _isle(self, k: Kare, foto: bytes = b""):
         if k.foto:
             try:
                 foto = base64.b64decode(k.foto, validate=True)
             except (binascii.Error, ValueError):
                 raise HTTPException(400, "foto okunamadi")
+        if foto:
             if not (foto.startswith(b"\xff\xd8") and foto.endswith(b"\xff\xd9")):
                 raise HTTPException(400, "foto JPEG degil")
         with self.kilit:
@@ -142,6 +145,7 @@ class KameraKayit:
 
         @app.get("/api/kamera/foto")
         def kamera_foto():
+            self.izlenme = time.monotonic()
             if not self.foto:
                 raise HTTPException(404, "goruntu yok")
             return Response(self.foto, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
@@ -176,7 +180,8 @@ class KameraKayit:
             return
 
         @app.post("/api/kamera")
-        async def kamera_al(istek: Request, authorization: str = Header("")):
+        async def kamera_al(istek: Request, authorization: str = Header(""), x_kamera: str = Header("", max_length=300)):
+            """Govde ya fotografi da iceren JSON (USB koprusu) ya da ham JPEG; ham JPEG'de skorlar X-Kamera basligindadir."""
             if not any([esit(authorization, "Bearer " + a) for a in self.anahtarlar]):
                 raise HTTPException(401, "anahtar yanlis")
             govde = b""
@@ -185,8 +190,8 @@ class KameraKayit:
                 if len(govde) > EN_COK_BAYT:
                     raise HTTPException(413, "paket buyuk")
             try:
-                k = Kare.model_validate_json(govde)
+                k = Kare.model_validate_json(x_kamera or govde)
             except ValidationError:
                 raise HTTPException(422, "paket okunamadi")
-            await run_in_threadpool(self._isle, k)
-            return {"tamam": True}
+            await run_in_threadpool(self._isle, k, govde if x_kamera else b"")
+            return {"tamam": True, "aralik": HIZLI_MS if time.monotonic() - self.izlenme < IZLENIYOR_SN else YAVAS_MS}
