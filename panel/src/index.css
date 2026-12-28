@@ -206,3 +206,8 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
 }
+
+/* yangin uyarisi: saniyede bir yanip soner (goz yormayan, guvenli hiz) */
+@keyframes alarm-nabiz { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+.alarm-nabiz { animation: alarm-nabiz 1s ease-in-out infinite; }
+.alarm-kenar { background: radial-gradient(ellipse at center, rgb(160 20 20 / 0.12) 35%, rgb(200 25 25 / 0.5) 100%); }

@@ -1,9 +1,11 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react"
+import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { Maximize, Minimize, Minus, Plus } from "lucide-react"
 import type { DugumDurum, Duzey } from "@/lib/veri"
-import { DUZEY_AD } from "@/lib/bicim"
+import { DUZEY_AD, sayi } from "@/lib/bicim"
+import { agaclariDik } from "@/lib/arazi"
+import { metreYaz, useKonumlar, useMesafeler, type Mesafe, type Mesafeler } from "@/lib/mesafe"
 import { useKoyu } from "@/lib/tema"
-import { Hap, Secici } from "@/components/ortak"
+import { Hap } from "@/components/ortak"
 import { cn } from "@/lib/utils"
 
 const Saha3D = lazy(() => import("./Saha3D"))
@@ -14,59 +16,161 @@ const RENK: Record<Duzey, string> = {
   ORTA: "var(--duzey-orta)",
   YUKSEK: "var(--duzey-yuksek)",
 }
-const KONUM2D: Record<string, [number, number]> = { N1: [30, 52], N2: [70, 60], N3: [46, 22], N4: [56, 86] }
+/** 3D haritadaki yeri ustten gorunume tasir. */
+const duz = ([x, z]: [number, number]): [number, number] => [46 + x * 2.6, 50 + z * 1.6]
 
 function webglVar() {
   try {
     const c = document.createElement("canvas")
-    return !!(c.getContext("webgl2") || c.getContext("webgl"))
+    const g = c.getContext("webgl2") ?? c.getContext("webgl")
+    g?.getExtension("WEBGL_lose_context")?.loseContext()
+    return !!g
   } catch {
     return false
   }
 }
 
+/** Ustten gorunumde ayni agaclar, tac olarak. */
+const Taclar = memo(function Taclar({ adlar }: { adlar: string }) {
+  const yollar = useMemo(() => {
+    const y: Record<string, string> = {}
+    for (const a of agaclariDik(adlar.split(","))) {
+      const [cx, cy] = duz([a.x, a.z])
+      if (cx < -30 || cx > 130 || cy < -5 || cy > 105) continue
+      const r = a.s * 1.8
+      y[a.renk] = (y[a.renk] ?? "") + `M${(cx - r).toFixed(2)} ${cy.toFixed(2)}a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(2 * r).toFixed(2)} 0a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(-2 * r).toFixed(2)} 0`
+    }
+    return y
+  }, [adlar])
+  return Object.entries(yollar).map(([renk, d]) => <path key={renk} d={d} fill={renk} fillOpacity={0.7} />)
+})
+
 /** Ustten bakis: ayni bilgi, es yukselti egrileriyle. */
-function Saha2D({ dugumler, cevrimici, sec }: { dugumler: DugumDurum[]; cevrimici: (d: DugumDurum) => boolean; sec: (a: string) => void }) {
+function Saha2D({ dugumler, cevrimici, sec, mesafeler }: { dugumler: DugumDurum[]; cevrimici: (d: DugumDurum) => boolean; sec: (a: string) => void; mesafeler: Mesafeler }) {
+  const konumlar = useKonumlar(dugumler.map((d) => d.dugum), mesafeler)
+  const yer = (ad: string) => duz(konumlar[ad])
   const egriler = Array.from({ length: 12 }, (_, i) => {
     const y = 6 + i * 8
     return `M -5 ${y} C 25 ${y - 6 + (i % 3) * 3}, 60 ${y + 7 - (i % 4) * 2}, 105 ${y - 2}`
   })
   return (
     <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" className="h-full w-full" role="img" aria-label="Saha haritası, üstten görünüm">
+      <Taclar adlar={dugumler.map((d) => d.dugum).join(",")} />
       {egriler.map((d, i) => (
         <path key={i} d={d} fill="none" stroke="var(--cizgi)" strokeOpacity={0.35} strokeWidth={0.25} vectorEffect="non-scaling-stroke" />
       ))}
       {dugumler
-        .filter((d) => d.dugum !== "N1" && KONUM2D[d.dugum])
+        .filter((d) => d.dugum !== "N1" && konumlar.N1 && konumlar[d.dugum])
         .map((d) => (
+          <g key={d.dugum}>
           <line
-            key={d.dugum}
-            x1={KONUM2D.N1[0]}
-            y1={KONUM2D.N1[1]}
-            x2={KONUM2D[d.dugum][0]}
-            y2={KONUM2D[d.dugum][1]}
-            stroke="var(--primary)"
-            strokeWidth={1.5}
+            x1={yer("N1")[0]}
+            y1={yer("N1")[1]}
+            x2={yer(d.dugum)[0]}
+            y2={yer(d.dugum)[1]}
+            stroke="var(--foreground)"
+            strokeWidth={2.5}
             strokeDasharray="5 4"
             vectorEffect="non-scaling-stroke"
           />
+          {mesafeler[d.dugum] && (
+            <text
+              x={(yer("N1")[0] + yer(d.dugum)[0]) / 2}
+              y={(yer("N1")[1] + yer(d.dugum)[1]) / 2 - 1.5}
+              fontSize="2.4"
+              textAnchor="middle"
+              fill="var(--foreground)"
+              stroke="var(--card)"
+              strokeWidth={0.7}
+              paintOrder="stroke"
+              className="font-mono font-semibold"
+            >
+              ≈ {metreYaz(mesafeler[d.dugum].metre)}
+            </text>
+          )}
+          </g>
         ))}
       {dugumler
-        .filter((d) => KONUM2D[d.dugum])
+        .filter((d) => konumlar[d.dugum])
         .map((d) => {
-          const [x, y] = KONUM2D[d.dugum]
+          const [x, y] = yer(d.dugum)
           const r = cevrimici(d) ? RENK[d.duzey] : "var(--cizgi)"
           return (
             <g key={d.dugum} onClick={() => sec(d.dugum)} className="cursor-pointer">
               <circle cx={x} cy={y} r="5" fill={r} opacity="0.14" />
               <circle cx={x} cy={y} r="1.6" fill="var(--card)" stroke={r} strokeWidth="0.8" />
-              <text x={x + 3} y={y - 2.5} fontSize="3" fill="var(--foreground)" className="font-mono">
+              <text x={x + 3} y={y - 2.5} fontSize="3" fill="var(--foreground)" stroke="var(--card)" strokeWidth={0.7} paintOrder="stroke" className="font-mono">
                 {d.dugum}
               </text>
             </g>
           )
         })}
     </svg>
+  )
+}
+
+/** Bir hattin sinyal gucu, tahmini mesafesi ve kalibrasyonu. */
+function HatSatiri({ ad, m, acik, kalibreEt }: { ad: string; m?: Mesafe; acik: boolean; kalibreEt: (ad: string, metre: number | null) => void }) {
+  const [form, setForm] = useState(false)
+  const [metin, setMetin] = useState("")
+  const metre = Number(metin.replace(",", "."))
+  const gecerli = metre > 0 && metre <= 200
+  return (
+    <div className="py-1.5">
+      <div className="flex items-baseline justify-between gap-6">
+        <span className="text-[13px]">
+          N1 ↔ {ad} <span className={acik ? "text-primary" : "text-metin-yuksek"}>{acik ? "aktif" : "kesik"}</span>
+        </span>
+        <span className="olcu text-xl">{m ? `≈ ${metreYaz(m.metre)}` : "—"}</span>
+      </div>
+      {m ? (
+        <div className="etiket-mono mt-0.5 flex items-center justify-between gap-4 text-muted-foreground">
+          <span>
+            {sayi(m.rssi)} dBm · {metreYaz(m.enAz)} – {metreYaz(m.enCok)}
+            {!acik && " · son bilinen"}
+          </span>
+          <button onClick={() => setForm((f) => !f)} aria-expanded={form} className="min-h-7 rounded px-1 text-primary hover:underline">
+            {m.kalibre ? "Kalibreli" : "Kalibre et"}
+          </button>
+        </div>
+      ) : (
+        <div className="etiket-mono mt-0.5 text-muted-foreground">Sinyal gücü henüz gelmedi</div>
+      )}
+      {form && m && (
+        <form
+          className="mt-2 max-w-64 border-t pt-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!gecerli || !acik) return
+            kalibreEt(ad, metre)
+            setForm(false)
+            setMetin("")
+          }}
+        >
+          <label className="text-[13px] text-muted-foreground" htmlFor={"kal-" + ad}>
+            Kutular arası gerçek mesafe (metre). Kutuları koyduktan sonra 20 sn bekleyin.
+          </label>
+          <div className="mt-1.5 flex gap-2">
+            <input
+              id={"kal-" + ad}
+              inputMode="decimal"
+              value={metin}
+              onChange={(e) => setMetin(e.target.value)}
+              placeholder="5"
+              className="min-h-8 w-16 rounded-md border bg-background px-2 font-mono text-sm"
+            />
+            <button disabled={!gecerli || !acik} className="min-h-8 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground disabled:opacity-40">
+              Kaydet
+            </button>
+            {m.kalibre && (
+              <button type="button" onClick={() => kalibreEt(ad, null)} className="min-h-8 rounded-md border px-2 text-[13px]">
+                Sıfırla
+              </button>
+            )}
+          </div>
+        </form>
+      )}
+    </div>
   )
 }
 
@@ -84,15 +188,11 @@ export function SahaBolumu({
   ozet: { durum: string; alt: string; vurgu: string; aktif: number; toplam: number; guncelleme: number | null }
 }) {
   const koyu = useKoyu()
-  const gl = webglVar()
-  const [uc, setUc] = useState(() => localStorage.getItem("saha3d") !== "0" && gl)
+  // 3D acilamazsa yedek olarak ustten gorunum cizilir
+  const [uc] = useState(webglVar) // bir kez: her cizimde yeni WebGL baglami acmak haritayi dusuruyordu
   const [yakinlik, setYakinlik] = useState({ yon: 0, n: 0 })
   const [tam, setTam] = useState(false)
   const kutu = useRef<HTMLElement>(null)
-  const degis = (v: boolean) => {
-    localStorage.setItem("saha3d", v ? "1" : "0")
-    setUc(v)
-  }
   useEffect(() => {
     const f = () => setTam(document.fullscreenElement === kutu.current)
     document.addEventListener("fullscreenchange", f)
@@ -102,10 +202,9 @@ export function SahaBolumu({
     if (document.fullscreenElement) await document.exitFullscreen()
     else await kutu.current?.requestFullscreen()
   }
-  const rssi = dugumler.filter((d) => d.rssi).map((d) => d.rssi)
+  const { mesafeler, kalibreEt } = useMesafeler(dugumler)
   const kok = dugumler.find((d) => d.dugum === "N1")
   const komsular = dugumler.filter((d) => d.dugum !== "N1")
-  const hatAcik = !!kok && cevrimici(kok) && komsular.some(cevrimici)
 
   return (
     <section
@@ -129,13 +228,6 @@ export function SahaBolumu({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Secici
-            etiket="Harita görünümü"
-            mono={false}
-            deger={uc ? "3d" : "ust"}
-            secenekler={gl ? [["3d", "3D"], ["ust", "Üstten"]] : [["ust", "Üstten"]]}
-            degis={(v) => degis(v === "3d")}
-          />
           <button className={ARAC} disabled={!uc} onClick={() => setYakinlik((y) => ({ yon: 1, n: y.n + 1 }))} aria-label="Yakınlaştır">
             <Plus className="size-4" />
           </button>
@@ -148,25 +240,22 @@ export function SahaBolumu({
         </div>
       </div>
 
-      <div className={cn("relative bg-saha-zemin", tam ? "flex-1" : "h-[400px]")}>
+      <div className={cn("relative bg-saha-zemin", tam ? "flex-1" : "h-[clamp(420px,62vh,720px)]")}>
         <div className="absolute inset-0">
           {uc ? (
             <Suspense fallback={null}>
-              <Saha3D dugumler={dugumler} cevrimici={cevrimici} sec={sec} koyu={koyu} yakinlik={yakinlik} />
+              <Saha3D dugumler={dugumler} cevrimici={cevrimici} sec={sec} koyu={koyu} yakinlik={yakinlik} mesafeler={mesafeler} />
             </Suspense>
           ) : (
-            <Saha2D dugumler={dugumler} cevrimici={cevrimici} sec={sec} />
+            <Saha2D dugumler={dugumler} cevrimici={cevrimici} sec={sec} mesafeler={mesafeler} />
           )}
         </div>
         {komsular.length > 0 && (
-          <div className="pointer-events-none absolute top-4 right-4 hidden rounded-lg border bg-card px-4 py-2.5 sm:block">
-            <div className="etiket-mono flex gap-4 text-primary uppercase">
-              <span>Wi-Fi komşu doğrulama</span>
-              {rssi.length > 0 && <span className="sayi normal-case">{rssi.join(" / ")} dBm</span>}
-            </div>
-            <div className="mt-0.5 text-[13px] text-foreground">
-              {komsular.map((d) => `N1 ↔ ${d.dugum}`).join(", ")} bağlantısı {hatAcik ? "aktif" : "kesik"}
-            </div>
+          <div className="absolute top-4 left-4 hidden rounded-lg border bg-card/95 px-4 py-2 sm:block">
+            <div className="etiket-mono text-primary">Sinyale göre mesafe</div>
+            {komsular.map((d) => (
+              <HatSatiri key={d.dugum} ad={d.dugum} m={mesafeler[d.dugum]} acik={!!kok && cevrimici(kok) && cevrimici(d)} kalibreEt={kalibreEt} />
+            ))}
           </div>
         )}
       </div>
@@ -184,7 +273,7 @@ export function SahaBolumu({
             Sessiz
           </li>
         </ul>
-        <span className="etiket-mono text-muted-foreground">Temsilî orman topografyası ve düğüm konumları</span>
+        <span className="etiket-mono text-muted-foreground">Mesafe Wi-Fi sinyalinden tahmindir (GPS yok) · harita ölçeği logaritmik · yön ve arazi temsilî</span>
       </div>
     </section>
   )

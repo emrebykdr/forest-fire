@@ -1,10 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from "react"
 import { MotionConfig, motion } from "motion/react"
-import { AlertTriangle, BellRing, LayoutDashboard, Moon, Radio, ShieldCheck, Sun, Trees, Video } from "lucide-react"
+import { BellRing, LayoutDashboard, Moon, Radio, ShieldCheck, Sun, Trees, Video, Volume2, VolumeX } from "lucide-react"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { CanliBaglam, sistemOzeti, useCanliKaynak, useSimdi } from "@/lib/veri"
+import { CanliBaglam, sistemOzeti, useCanliKaynak, useSimdi, yasHesapla } from "@/lib/veri"
 import { cn } from "@/lib/utils"
 import { saat } from "@/lib/bicim"
+import { AlarmEkrani, AlarmIkonu, useAlarmFazi } from "@/components/AlarmEkrani"
+import { useSiren } from "@/lib/siren"
 import GenelBakis from "@/sayfalar/GenelBakis"
 
 // genel bakis ilk acilista lazim; digerleri tiklaninca yuklenir
@@ -36,12 +38,12 @@ function useHash(): [Yol, string | null, (y: string) => void] {
   return [gecerli, arg ?? null, (y) => (location.hash = "/" + y)]
 }
 
-/** Isik modu varsayilan; secim tarayicida saklanir. */
+/** Koyu mod varsayilan; secim tarayicida saklanir. */
 function useTema(): [boolean, () => void] {
   const [koyu, setKoyu] = useState(() => document.documentElement.classList.contains("dark"))
   useEffect(() => {
     document.documentElement.classList.toggle("dark", koyu)
-    localStorage.setItem("tema", koyu ? "koyu" : "acik")
+    localStorage.setItem("tema-secimi", koyu ? "koyu" : "acik")
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", koyu ? "#0f1512" : "#f4f6f3")
   }, [koyu])
   return [koyu, () => setKoyu((k) => !k)]
@@ -64,6 +66,11 @@ export default function App() {
   const simdi = useSimdi()
   const oz = durum ? sistemOzeti(durum, canli.saatFarki, simdi) : null
   const alarm = (oz?.alarm ?? 0) > 0
+  const alarmlar = (durum?.dugumler ?? []).filter(
+    (d) => (d.duzey === "ORTA" || d.duzey === "YUKSEK") && yasHesapla(d, canli.saatFarki, simdi).cevrimici,
+  )
+  const siren = useSiren()
+  const uyari = useAlarmFazi(alarmlar.map((d) => d.dugum), siren.cal, siren.durdur)
   const sayfa = SAYFALAR.find((s) => s.yol === yol)!
   const kaynaklar = durum ? Object.entries(durum.kaynaklar) : []
   const kaynakAcik = kaynaklar.some(([, k]) => k.durum === "BAGLI" || k.durum === "DINLIYOR")
@@ -83,13 +90,13 @@ export default function App() {
         </a>
         <div className="flex min-h-svh">
           <aside className="sticky top-0 hidden h-svh w-56 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex">
-            <div className="flex items-center gap-3 px-5 pt-5 pb-7">
-              <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <div className="flex items-start gap-3 px-4 pt-5 pb-7">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <Trees className="size-5" aria-hidden />
               </span>
               <div className="leading-tight">
-                <div className="baslik text-base">Orman Yangını</div>
-                <div className="text-[13px] text-muted-foreground">Erken tespit ağı</div>
+                <div className="baslik text-base">Code of Snow</div>
+                <div className="mt-1 text-xs text-muted-foreground">Mobil İtfaiye Operasyon ve Karar Destek Sistemi</div>
               </div>
             </div>
             <nav className="flex flex-col gap-1 px-4" aria-label="Sayfalar">
@@ -144,11 +151,11 @@ export default function App() {
                 alarm ? "border-duzey-orta/40 bg-zemin-orta" : "bg-card",
               )}
             >
+              {uyari.faz === "ikon" && alarmlar.length > 0 && <AlarmIkonu alarmlar={alarmlar} buyut={uyari.buyut} />}
               <h1 className="baslik shrink-0 text-xl tracking-[-0.01em]">{sayfa.ad}</h1>
               <span className="hidden h-5 border-l md:block" aria-hidden />
               {alarm ? (
-                <span className="etiket-mono inline-flex items-center gap-1.5 text-metin-orta uppercase">
-                  <AlertTriangle className="size-4" aria-hidden />
+                <span className="etiket-mono hidden items-center gap-1.5 whitespace-nowrap text-metin-orta uppercase lg:inline-flex">
                   {oz!.alarm} düğümde alarm
                 </span>
               ) : (
@@ -159,6 +166,23 @@ export default function App() {
               <span className="hidden text-[13px] text-muted-foreground lg:inline">· {sayfa.alt}</span>
               <div className="ml-auto flex items-center gap-3">
                 {durum?.demo && (
+                  <button
+                    onClick={uyari.dene}
+                    className="hidden min-h-9 rounded-lg border bg-card px-2.5 text-[13px] whitespace-nowrap text-muted-foreground hover:bg-muted hover:text-foreground sm:block"
+                  >
+                    Alarmı dene
+                  </button>
+                )}
+                <button
+                  onClick={siren.degis}
+                  aria-pressed={!siren.sessiz}
+                  aria-label={siren.sessiz ? "Alarm sesini aç" : "Alarm sesini kapat"}
+                  title={siren.sessiz ? "Alarm sesi kapalı" : siren.hazir ? "Alarm sesi açık" : "Ses için sayfaya bir kez tıklayın"}
+                  className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  {siren.sessiz ? <VolumeX className="size-4" aria-hidden /> : <Volume2 className="size-4" aria-hidden />}
+                </button>
+                {durum?.demo && (
                   <span
                     className="etiket-mono rounded-full bg-muted px-2.5 py-1 whitespace-nowrap text-muted-foreground uppercase"
                     title="Kart bağlı değil, yapay veri gösteriliyor"
@@ -166,7 +190,7 @@ export default function App() {
                     Demo<span className="hidden sm:inline"> verisi</span>
                   </span>
                 )}
-                <span className="etiket-mono hidden items-center gap-1.5 text-foreground sm:inline-flex">
+                <span className="etiket-mono hidden items-center gap-1.5 text-foreground lg:inline-flex">
                   <span className={cn("size-2 rounded-full", bagli ? "bg-duzey-normal" : "bg-duzey-yuksek")} aria-hidden />
                   {bagli ? "Canlı" : "Bağlantı yok"} <Saat fark={canli.saatFarki} />
                 </span>
@@ -204,7 +228,7 @@ export default function App() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
-                className="mx-auto w-full max-w-[1280px] flex-1 space-y-6 p-4 outline-none md:p-6"
+                className="mx-auto w-full max-w-[1600px] flex-1 space-y-6 p-4 outline-none md:p-6"
               >
                 <Suspense fallback={null}>
                   {yol === "genel" && <GenelBakis git={git} />}
@@ -217,6 +241,16 @@ export default function App() {
             </MotionConfig>
           </div>
         </div>
+        <MotionConfig reducedMotion="user">
+          <AlarmEkrani
+            faz={uyari.faz}
+            alarmlar={alarmlar}
+            deneme={uyari.deneme}
+            demo={!!durum?.demo}
+            simdi={simdi + canli.saatFarki}
+            kucult={uyari.kucult}
+          />
+        </MotionConfig>
       </TooltipProvider>
     </CanliBaglam.Provider>
   )
