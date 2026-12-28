@@ -49,6 +49,7 @@ async def alici_izle():
     while True:
         await asyncio.sleep(5)
         alici.durum_denetle()
+        kamera.durum_denetle()
 
 
 @asynccontextmanager
@@ -80,7 +81,11 @@ if arg.alici:
 
 
 from harita_api import HaritaKayit  # noqa: E402
-HaritaKayit(merkez, VERI).ekle(app)
+from kamera_api import KameraKayit  # noqa: E402
+harita = HaritaKayit(merkez, VERI)
+harita.ekle(app)
+kamera = KameraKayit(merkez, VERI, harita, ayar["AKTARIM_ANAHTARI"] if alici else "")
+kamera.ekle(app)
 
 
 def dugum_durumu(simdi: int):
@@ -217,4 +222,4 @@ if __name__ == "__main__":
         print("Kaynak verilmedi: --seri COMx, --coap ya da --demo. Sadece kayitli veri gosterilecek.", file=sys.stderr)
     print(f"Veri klasoru: {VERI}")
     print(f"Panel: http://{arg.host}:{arg.port}")
-    uvicorn.run(app, host=arg.host, port=arg.port, log_level="warning")
+    uvicorn.run(app, host=arg.host, port=arg.port, log_level="warning", timeout_graceful_shutdown=5)

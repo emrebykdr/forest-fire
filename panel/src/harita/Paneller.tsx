@@ -1,3 +1,5 @@
+import { KameraSkor } from "@/components/KameraSkor"
+import { useKamera } from "@/lib/kamera"
 import { useEffect, useState, type ReactNode } from "react"
 import { Crosshair, ExternalLink, Flame, LocateFixed, Navigation, Phone, Route, Share2, Trash2, Wind } from "lucide-react"
 import { Bos, DuzeyRozeti, Hap } from "@/components/ortak"
@@ -228,8 +230,17 @@ function Olcumler({ d, cevrimici, yas }: { d?: DugumDurum; cevrimici: boolean; y
   )
 }
 function ModelVeKamera({ kamera }: { kamera: string }) {
+  const k = useKamera()
   const [hata, setHata] = useState(false)
   const [url] = useState(() => (kamera ? `${kamera.replace(/\/$/, "")}/foto?t=${Date.now()}` : ""))
+  if (k.son)
+    return (
+      <Bolum baslik="Kamera ve yapay zekâ">
+        {k.foto && <img src={k.foto} alt="ESP32-CAM son görüntü" className="aspect-[4/3] w-full rounded-lg bg-muted object-cover" />}
+        <p className="my-2 text-[13px] text-muted-foreground">{k.canli ? "Canlı görüntü" : `Kamera sessiz, son görüntü ${once(k.yas)}`}. Kameranın hangi kutuya ait olduğu kayıtlı değil.</p>
+        <KameraSkor k={k.son} />
+      </Bolum>
+    )
   return (
     <Bolum baslik="Kamera ve yapay zekâ">
       {url && !hata ? <img src={url} alt="ESP32-CAM son görüntü" onError={() => setHata(true)} className="aspect-[4/3] w-full rounded-lg bg-muted object-cover" /> : <p className="text-sm text-muted-foreground">{hata ? "Kameraya ulaşılamadı" : "Kamera görüntüsü bekleniyor"}</p>}

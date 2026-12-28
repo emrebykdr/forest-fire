@@ -42,6 +42,7 @@ export const OLAY_AD: Record<string, string> = {
   saat_ayarlandi: "Saat ayarlandı",
   duzey: "Düzey",
   alarm: "Alarm",
+  itfaiye_sanal: "Sanal ihbar",
   YENIDEN_BASLADI: "Yeniden başladı",
   BOZUK_MESAJ: "Bozuk mesaj",
 }

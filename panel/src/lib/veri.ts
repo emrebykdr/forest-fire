@@ -1,3 +1,4 @@
+import type { KameraKare } from "./kamera"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 
 export type Duzey = "NORMAL" | "DUSUK" | "ORTA" | "YUKSEK"
@@ -90,6 +91,8 @@ type CanliMesaj =
   | ({ tip: "olcum" } & Olcum & { dugum: string })
   | ({ tip: "olay" } & Olay)
   | ({ tip: "kaynak"; ad: string } & Kaynak)
+  | ({ tip: "kamera" } & KameraKare)
+  | { tip: "bildirim" }
 
 type Dinleyici = (m: CanliMesaj) => void
 

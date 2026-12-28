@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react"
 import { Camera, ExternalLink, Pause, Play, VideoOff } from "lucide-react"
 import { Bos, Hap } from "@/components/ortak"
+import { KameraSkor } from "@/components/KameraSkor"
+import { useKamera } from "@/lib/kamera"
 import { useCanli } from "@/lib/veri"
-import { saat } from "@/lib/bicim"
+import { once, saat, tarih } from "@/lib/bicim"
 import { cn } from "@/lib/utils"
 
 const DUGME =
@@ -17,7 +19,53 @@ function Zaman({ fark }: { fark: number }) {
   return <>{new Date(t + fark).toLocaleDateString("tr-TR")} {saat(t + fark)}</>
 }
 
+function SunucudanKamera({ k }: { k: ReturnType<typeof useKamera> }) {
+  const son = k.son!
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-3">
+      <section className="overflow-hidden rounded-xl border bg-card lg:col-span-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-5">
+          <h2 className="baslik flex items-center gap-2 text-lg tracking-[-0.01em]">
+            <span className={cn("size-2 rounded-full", k.canli ? "bg-duzey-normal" : "bg-cizgi")} aria-hidden />
+            ESP32-CAM
+          </h2>
+          <span className="etiket-mono text-muted-foreground">{k.canli ? "Canlı, 2-3 saniyede bir kare" : `Kamera sessiz, son veri ${once(k.yas)}`}</span>
+        </div>
+        <div className="relative flex aspect-[4/3] items-center justify-center bg-[#0f1512]">
+          {k.foto ? (
+            <img src={k.foto} alt="ESP32-CAM son görüntü" className={cn("h-full w-full object-contain", !k.canli && "opacity-50")} />
+          ) : (
+            <span className="text-[13px] text-white/70">Görüntü bekleniyor</span>
+          )}
+          {son.foto_zaman > 0 && <span className="etiket-mono sayi absolute bottom-3 left-3 rounded-md bg-black/70 px-3 py-1.5 text-white">{tarih(son.foto_zaman)}</span>}
+        </div>
+      </section>
+      <section className="rounded-xl border bg-card p-6">
+        <h2 className="baslik text-lg tracking-[-0.01em]">Yapay zekâ sonucu</h2>
+        <div className="mt-3">
+          {!k.canli ? (
+            <Hap className="bg-muted text-muted-foreground">Güncel değil</Hap>
+          ) : son.durum !== 0 ? (
+            <Hap className="bg-zemin-orta text-metin-orta">Kamera hatası {son.durum}</Hap>
+          ) : son.dogrulandi ? (
+            <Hap className="bg-zemin-yuksek text-metin-yuksek">Yangın tespit edildi</Hap>
+          ) : (
+            <Hap className="bg-zemin-normal text-metin-normal">Yangın tespiti yok</Hap>
+          )}
+        </div>
+        <div className="mt-5">
+          <KameraSkor k={son} />
+        </div>
+        <p className="mt-5 text-[13px] text-muted-foreground">
+          Skorları ve kararı kameradaki model verir. Kamera tek başına ihbar açmaz, sensör alarmı da gerekir.
+        </p>
+      </section>
+    </div>
+  )
+}
+
 export default function Kamera() {
+  const sunucudan = useKamera()
   const { durum, saatFarki } = useCanli()
   const adres = durum?.kamera?.replace(/\/$/, "") ?? ""
   const [fotolar, setFotolar] = useState<{ url: string; t: number }[]>([])
@@ -26,15 +74,17 @@ export default function Kamera() {
   const yayinUrl = adres ? `${adres.replace(/:\d+$/, "")}:81/yayin` : ""
   const cek = () => setFotolar((f) => [{ url: `${adres}/foto?t=${Date.now()}`, t: Date.now() + saatFarki }, ...f].slice(0, 6))
 
+  if (sunucudan.son) return <SunucudanKamera k={sunucudan} />
+  if (sunucudan.yukleniyor) return null
   if (!adres)
     return (
       <section className="rounded-xl border bg-card p-6">
-        <h2 className="baslik text-lg tracking-[-0.01em]">Kamera modülü tanımlı değil</h2>
+        <h2 className="baslik text-lg tracking-[-0.01em]">Kameradan görüntü gelmiyor</h2>
         <p className="mt-1 text-[13px] text-muted-foreground">
-          ESP32-CAM kendi erişim noktasında çalışıyor. Paneli kamerayla göstermek için sunucuyu kameranın adresiyle başlatın:
+          ESP32-CAM bilgisayara USB ile bağlıyken görüntüyü iletmek için bu komutu çalıştırın:
         </p>
         <pre className="mt-4 overflow-x-auto rounded-lg border bg-muted px-4 py-3 font-mono text-[13px]">
-          python panel_sunucu.py --kamera http://192.168.4.20
+          python kamera_koprusu.py
         </pre>
       </section>
     )

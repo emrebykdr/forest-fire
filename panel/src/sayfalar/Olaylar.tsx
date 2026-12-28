@@ -39,6 +39,8 @@ export function olayAciklama(o: Olay): { metin: string; duzey?: Duzey } {
         duzey: (al?.duzey ?? a.duzey) as Duzey,
       }
     }
+    case "itfaiye_sanal":
+      return { metin: `İtfaiye ekranında ${a.bildirim} numaralı ${a.deneme ? "deneme ihbarı" : "ihbar"} açıldı (simülasyon)` }
     case "YENIDEN_BASLADI":
       return { metin: `Açılış numarası ${a.onceki_boot} → ${a.yeni_boot}. Sunucu sıra numarasını sıfırladı` }
     case "BOZUK_MESAJ":
@@ -83,6 +85,7 @@ export function OlayListesi({ olaylar }: { olaylar: Olay[] }) {
 const TURLER: [string, string][] = [
   ["", "Hepsi"],
   ["alarm", "Alarm"],
+  ["itfaiye_sanal", "Sanal ihbar"],
   ["duzey", "Düzey"],
   ["acilis", "Açılış"],
   ["YENIDEN_BASLADI", "Yeniden başlama"],

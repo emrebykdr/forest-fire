@@ -30,7 +30,7 @@ SESSIZ_SN = 30
 EN_COK_SATIR = 500
 DUGUM_EN_COK_BAYT = 32_000        # kutu tek pakette en cok 20 satir yollar
 DUGUM_KAYNAK = "N1 internet"
-ACIK_YOLLAR = ("/api/al", "/api/dugum")   # panel sifresi yerine anahtar isteyen yollar
+ACIK_YOLLAR = ("/api/al", "/api/dugum", "/api/kamera")   # panel sifresi yerine anahtar isteyen yollar
 
 
 def ayar_oku() -> dict:

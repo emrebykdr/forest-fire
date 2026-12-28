@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react"
 import { MotionConfig, motion } from "motion/react"
-import { BellRing, LayoutDashboard, Map as HaritaIkonu, Moon, Radio, ShieldCheck, Sun, Trees, Video, Volume2, VolumeX } from "lucide-react"
+import { BellRing, LayoutDashboard, Map as HaritaIkonu, Moon, Radio, ShieldCheck, Siren, Sun, Trees, Video, Volume2, VolumeX } from "lucide-react"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { CanliBaglam, sistemOzeti, useCanliKaynak, useSimdi, yasHesapla } from "@/lib/veri"
 import { cn } from "@/lib/utils"
@@ -14,6 +14,7 @@ const DugumSayfasi = lazy(() => import("@/sayfalar/DugumSayfasi"))
 const Olaylar = lazy(() => import("@/sayfalar/Olaylar"))
 const VeriKalitesi = lazy(() => import("@/sayfalar/VeriKalitesi"))
 const Kamera = lazy(() => import("@/sayfalar/Kamera"))
+const Itfaiye = lazy(() => import("@/sayfalar/Itfaiye"))
 const Harita = lazy(() => import("@/sayfalar/Harita"))
 
 const SAYFALAR = [
@@ -23,6 +24,7 @@ const SAYFALAR = [
   { yol: "olaylar", ad: "Olaylar ve alarmlar", ikon: BellRing, alt: "Kalıcı olay kaydı" },
   { yol: "kalite", ad: "Veri kalitesi", ikon: ShieldCheck, alt: "Ham ve işlenmiş veri ayrımı" },
   { yol: "kamera", ad: "Kamera", ikon: Video, alt: "ESP32-CAM görsel doğrulama" },
+  { yol: "itfaiye", ad: "İtfaiye", ikon: Siren, alt: "Sanal ihbar ekranı" },
 ] as const
 
 type Yol = (typeof SAYFALAR)[number]["yol"]
@@ -239,6 +241,7 @@ export default function App() {
                   {yol === "olaylar" && <Olaylar />}
                   {yol === "kalite" && <VeriKalitesi />}
                   {yol === "kamera" && <Kamera />}
+                  {yol === "itfaiye" && <Itfaiye />}
                 </Suspense>
               </motion.main>
             </MotionConfig>
