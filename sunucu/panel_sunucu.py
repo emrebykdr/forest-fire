@@ -5,6 +5,7 @@ Orman yangini izleme paneli: veri alici + REST/WebSocket API + web arayuzu.
   python panel_sunucu.py --seri COM15                 # kok dugum USB'de
   python panel_sunucu.py --coap --kok 192.168.4.1     # bilgisayar YANGIN-TEST agina bagli
   python panel_sunucu.py --seri COM15 --kamera http://192.168.4.20
+  python panel_sunucu.py --alici                      # internetteki sunucu, ayarlar uzak.py basinda
 
 Tarayici: http://127.0.0.1:8000  (arayuz once: cd ../panel && npm run build)
 Gerekli: pip install fastapi uvicorn pyserial aiocoap
@@ -33,6 +34,7 @@ p.add_argument("--seri", action="append", default=[], help="seri port (birden co
 p.add_argument("--coap", action="store_true", help="CoAP alicisini ac (5683)")
 p.add_argument("--kok", default="192.168.4.1", help="kok dugum IP (saat gonderimi)")
 p.add_argument("--demo", action="store_true", help="yapay veri (veri_demo/ klasorune yazar)")
+p.add_argument("--alici", action="store_true", help="aktarici.py'den veri al, panele giris iste")
 p.add_argument("--kamera", default="", help="ESP32-CAM adresi, ornek http://192.168.4.20")
 p.add_argument("--port", type=int, default=8000)
 p.add_argument("--host", default="127.0.0.1")
@@ -40,6 +42,13 @@ arg = p.parse_args() if __name__ == "__main__" else p.parse_args([])
 
 VERI = os.path.join(BURASI, "veri_demo" if arg.demo else "veri")
 merkez = Merkez(VERI)
+alici = None
+
+
+async def alici_izle():
+    while True:
+        await asyncio.sleep(5)
+        alici.durum_denetle()
 
 
 @asynccontextmanager
@@ -50,6 +59,8 @@ async def omur(app):
         SeriKaynak(merkez, port).start()
     if arg.coap:
         gorevler.append(asyncio.create_task(coap_baslat(merkez, arg.kok)))
+    if alici:
+        gorevler.append(asyncio.create_task(alici_izle()))
     if arg.demo:
         from demo import DemoKaynak
         DemoKaynak(merkez).start()
@@ -60,6 +71,12 @@ async def omur(app):
 
 app = FastAPI(title="Orman yangini paneli", lifespan=omur)
 db = merkez.db
+if arg.alici:
+    from uzak import Alici, GirisKatmani, ayar_oku
+    ayar = ayar_oku()
+    alici = Alici(merkez, ayar["AKTARIM_ANAHTARI"], VERI)
+    alici.ekle(app)
+    app.add_middleware(GirisKatmani, ayar=ayar)
 
 
 def dugum_durumu(simdi: int):
@@ -192,7 +209,7 @@ else:
 
 
 if __name__ == "__main__":
-    if not (arg.seri or arg.coap or arg.demo):
+    if not (arg.seri or arg.coap or arg.demo or arg.alici):
         print("Kaynak verilmedi: --seri COMx, --coap ya da --demo. Sadece kayitli veri gosterilecek.", file=sys.stderr)
     print(f"Veri klasoru: {VERI}")
     print(f"Panel: http://{arg.host}:{arg.port}")
