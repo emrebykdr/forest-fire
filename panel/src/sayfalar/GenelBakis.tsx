@@ -19,7 +19,7 @@ function Ozet({ baslik, deger, alt, vurgu }: { baslik: string; deger: string; al
   return (
     <div className="rounded-xl border bg-card p-6">
       <div className="text-[13px] text-muted-foreground">{baslik}</div>
-      <div className={cn("olcu mt-3 text-2xl md:text-[28px] md:leading-[34px]", vurgu)}>{deger}</div>
+      <div className={cn("olcu mt-2 text-2xl whitespace-nowrap md:text-[32px] md:leading-10 2xl:text-[40px] 2xl:leading-[46px]", vurgu)}>{deger}</div>
       <div className="mt-2 text-[13px] text-muted-foreground">{alt}</div>
     </div>
   )
@@ -29,8 +29,14 @@ function Deger({ ad, deger, birim, ek }: { ad: string; deger: string; birim: str
   return (
     <div>
       <div className="text-[13px] text-muted-foreground">{ad}</div>
-      <div className="olcu mt-1 text-xl">
-        {birim === "%" ? `%${deger}` : `${deger} ${birim}`}
+      <div className="olcu mt-1 text-2xl whitespace-nowrap md:text-[28px] md:leading-9">
+        {birim === "%" ? (
+          `%${deger}`
+        ) : (
+          <>
+            {deger} <span className="text-sm font-medium text-muted-foreground">{birim}</span>
+          </>
+        )}
       </div>
       {ek && <div className="etiket-mono mt-0.5 text-muted-foreground">{ek}</div>}
     </div>
@@ -72,7 +78,7 @@ function DugumKarti({ d, git, yas }: { d: DugumDurum; git: (y: string) => void; 
       </div>
       <footer className="mt-5 flex items-center justify-between gap-3 border-t pt-4">
         <span className="etiket-mono min-w-0 text-muted-foreground">
-          Veri kalitesi: <KaliteRozeti kalite={d.kalite} /> · açılış {d.boot} · sıra {d.seq}
+          Veri kalitesi: <KaliteRozeti kalite={d.kalite} />
           {!d.saat && " · saat yok"}
         </span>
         <button
@@ -161,12 +167,12 @@ export default function GenelBakis({ git }: { git: (y: string) => void }) {
       />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Ozet baslik="Ölçüm (24 sa)" deger={sayi(toplam)} alt={`Son 24 saatte ${dugumler.length} düğümden alınan ölçümler`} />
-        <Ozet baslik="Çevrimiçi düğüm" deger={`${oz.cevrimici} / ${dugumler.length}`} alt="Son 15 saniye içinde veri gönderenler" />
+        <Ozet baslik="Ölçüm (24 sa)" deger={sayi(toplam)} alt={`${dugumler.length} düğümden`} />
+        <Ozet baslik="Çevrimiçi düğüm" deger={`${oz.cevrimici} / ${dugumler.length}`} alt="Son 15 saniyede veri gönderen" />
         <Ozet
           baslik="Veri kaybı (24 sa)"
           deger={toplam ? yuzde(kayip / (toplam + kayip), 2) : "—"}
-          alt={`${sayi(toplam)} mesaj, ${sayi(kayip)} kayıp mesaj`}
+          alt={`${sayi(kayip)} kayıp mesaj`}
         />
         <Ozet
           baslik="Son alarm"
