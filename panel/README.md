@@ -17,7 +17,7 @@ Tarayıcı: http://127.0.0.1:8000
 Geliştirme sırasında: sunucu açıkken `npm run dev` (http://localhost:5173, /api ve /ws 8000'e yönlenir).
 
 ## Sayfalar
-- Genel bakış: 3D saha haritası (düğüm rengi = alarm düzeyi, halka = şüphe, duman = orta/yüksek), özet, düğüm kartları, gaz grafiği, son olaylar
+- Genel bakış: temsilî 3D saha haritası (düğüm rengi = alarm düzeyi, halka = şüphe, duman = orta/yüksek) ya da gerçek harita (üstteki düğmeyle), özet, düğüm kartları, gaz grafiği, son olaylar
 - Harita: gerçek harita üzerinde kutular, yangın olayları, itfaiyeye en hızlı rota, rüzgâr yönü ve 3 saatlik sapma, arazi
 - Düğümler: dört sensörün zaman grafiği, şüphe/alarm süreleri gölgeli
 - Olaylar ve alarmlar: filtrelenebilir olay geçmişi

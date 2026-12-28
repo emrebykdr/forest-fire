@@ -99,11 +99,12 @@ class Koruma extends Component<{ children: ReactNode }, { hata: boolean }> {
     )
   }
 }
-export default function Harita() {
-  return <Koruma><HaritaSayfasi /></Koruma>
+/** gomulu: genel bakistaki kutunun icinde. Orada sayfa kaydirilirken harita araya girmesin diye Ctrl / iki parmak ister. */
+export default function Harita({ gomulu = false }: { gomulu?: boolean }) {
+  return <Koruma><HaritaSayfasi gomulu={gomulu} /></Koruma>
 }
 
-function HaritaSayfasi() {
+function HaritaSayfasi({ gomulu }: { gomulu: boolean }) {
   const { durum, saatFarki, dinle } = useCanli()
   const simdi = useSimdi(5000)
   const kutu = useRef<HTMLDivElement>(null)
@@ -151,7 +152,7 @@ function HaritaSayfasi() {
   useEffect(() => {
     let h: MapLibre
     try {
-      h = new MapLibre({ container: kutu.current!, style: haritaStili(ilkKoyu.current), ...BASLANGIC, maxPitch: 75, attributionControl: false, locale: { "Map.Title": "Harita", "AttributionControl.ToggleAttribution": "Kaynakları göster" } })
+      h = new MapLibre({ container: kutu.current!, style: haritaStili(ilkKoyu.current), ...BASLANGIC, maxPitch: 75, attributionControl: false, locale: { "Map.Title": "Harita", "AttributionControl.ToggleAttribution": "Kaynakları göster", "CooperativeGesturesHandler.WindowsHelpText": "Yakınlaştırmak için Ctrl tuşuna basılı tutup kaydırın", "CooperativeGesturesHandler.MacHelpText": "Yakınlaştırmak için ⌘ tuşuna basılı tutup kaydırın", "CooperativeGesturesHandler.MobileHelpText": "Haritayı iki parmakla kaydırın" } })
     } catch { setHaritaHata(true); return }
     h.addControl(new AttributionControl({ compact: true }), "bottom-right")
     h.addControl(new ScaleControl({ unit: "metric" }), "bottom-right")
@@ -165,6 +166,13 @@ function HaritaSayfasi() {
     setM(h)
     return () => { setM(null); h.remove() }
   }, [])
+  useEffect(() => {
+    if (!m || !gomulu) return
+    const f = () => (document.fullscreenElement ? m.cooperativeGestures.disable() : m.cooperativeGestures.enable())
+    f()
+    document.addEventListener("fullscreenchange", f)
+    return () => document.removeEventListener("fullscreenchange", f)
+  }, [m, gomulu])
   const sonKoyu = useRef(ilkKoyu.current)
   useEffect(() => {
     if (!m || sonKoyu.current === koyu) return

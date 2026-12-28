@@ -5,10 +5,17 @@ import { DUZEY_AD, sayi } from "@/lib/bicim"
 import { agaclariDik } from "@/lib/arazi"
 import { metreYaz, useKonumlar, useMesafeler, type Mesafe, type Mesafeler } from "@/lib/mesafe"
 import { useKoyu } from "@/lib/tema"
-import { Hap } from "@/components/ortak"
+import { Hap, Secici } from "@/components/ortak"
 import { cn } from "@/lib/utils"
 
 const Saha3D = lazy(() => import("./Saha3D"))
+const Harita = lazy(() => import("@/sayfalar/Harita"))
+
+type Gorunum = "temsili" | "gercek"
+const GORUNUM = "saha-gorunum"
+function gorunumOku(): Gorunum {
+  try { return localStorage.getItem(GORUNUM) === "gercek" ? "gercek" : "temsili" } catch { return "temsili" }
+}
 
 const RENK: Record<Duzey, string> = {
   NORMAL: "var(--duzey-normal)",
@@ -192,6 +199,12 @@ export function SahaBolumu({
   const [uc] = useState(webglVar) // bir kez: her cizimde yeni WebGL baglami acmak haritayi dusuruyordu
   const [yakinlik, setYakinlik] = useState({ yon: 0, n: 0 })
   const [tam, setTam] = useState(false)
+  const [gorunum, setGorunum] = useState(gorunumOku)
+  const gercek = gorunum === "gercek"
+  const gorunumSec = (g: Gorunum) => {
+    setGorunum(g)
+    try { localStorage.setItem(GORUNUM, g) } catch { /* secim yalnizca bu oturumda kalir */ }
+  }
   const kutu = useRef<HTMLElement>(null)
   useEffect(() => {
     const f = () => setTam(document.fullscreenElement === kutu.current)
@@ -227,13 +240,17 @@ export function SahaBolumu({
             {ozet.alt}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Secici<Gorunum> deger={gorunum} degis={gorunumSec} mono={false} etiket="Harita görünümü" secenekler={[["temsili", "Temsilî"], ["gercek", "Gerçek harita"]]} />
+          {/* gercek haritanin kendi yakinlastirma dugmeleri var */}
+          {!gercek && <>
           <button className={ARAC} disabled={!uc} onClick={() => setYakinlik((y) => ({ yon: 1, n: y.n + 1 }))} aria-label="Yakınlaştır">
             <Plus className="size-4" />
           </button>
           <button className={ARAC} disabled={!uc} onClick={() => setYakinlik((y) => ({ yon: -1, n: y.n + 1 }))} aria-label="Uzaklaştır">
             <Minus className="size-4" />
           </button>
+          </>}
           <button className={ARAC} onClick={tamEkran} aria-label={tam ? "Tam ekrandan çık" : "Tam ekran"}>
             {tam ? <Minimize className="size-4" /> : <Maximize className="size-4" />}
           </button>
@@ -242,7 +259,11 @@ export function SahaBolumu({
 
       <div className={cn("relative bg-saha-zemin", tam ? "flex-1" : "h-[clamp(420px,62vh,720px)]")}>
         <div className="absolute inset-0">
-          {uc ? (
+          {gercek ? (
+            <Suspense fallback={<p className="flex h-full items-center justify-center text-sm text-muted-foreground">Harita yükleniyor…</p>}>
+              <Harita gomulu />
+            </Suspense>
+          ) : uc ? (
             <Suspense fallback={null}>
               <Saha3D dugumler={dugumler} cevrimici={cevrimici} sec={sec} koyu={koyu} yakinlik={yakinlik} mesafeler={mesafeler} />
             </Suspense>
@@ -250,7 +271,7 @@ export function SahaBolumu({
             <Saha2D dugumler={dugumler} cevrimici={cevrimici} sec={sec} mesafeler={mesafeler} />
           )}
         </div>
-        {komsular.length > 0 && (
+        {!gercek && komsular.length > 0 && (
           <div className="absolute top-4 left-4 hidden rounded-lg border bg-card/95 px-4 py-2 sm:block">
             <div className="etiket-mono text-primary">Sinyale göre mesafe</div>
             {komsular.map((d) => (
@@ -273,7 +294,11 @@ export function SahaBolumu({
             Sessiz
           </li>
         </ul>
-        <span className="etiket-mono text-muted-foreground">Mesafe Wi-Fi sinyalinden tahmindir (GPS yok) · harita ölçeği logaritmik · yön ve arazi temsilî</span>
+        <span className="etiket-mono text-muted-foreground">
+          {gercek
+            ? "Yalnızca konumu girilen kutular görünür · konum, haritadaki Kutular listesinden girilir"
+            : "Mesafe Wi-Fi sinyalinden tahmindir (GPS yok) · harita ölçeği logaritmik · yön ve arazi temsilî"}
+        </span>
       </div>
     </section>
   )
