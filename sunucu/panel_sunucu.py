@@ -74,7 +74,7 @@ db = merkez.db
 if arg.alici:
     from uzak import Alici, GirisKatmani, ayar_oku
     ayar = ayar_oku()
-    alici = Alici(merkez, ayar["AKTARIM_ANAHTARI"], VERI)
+    alici = Alici(merkez, ayar["AKTARIM_ANAHTARI"], VERI, ayar["DUGUM_ANAHTARI"])
     alici.ekle(app)
     app.add_middleware(GirisKatmani, ayar=ayar)
 

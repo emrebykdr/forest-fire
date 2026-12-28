@@ -5,6 +5,8 @@ Ortam degiskenleri (ucu de zorunlu):
   AKTARIM_ANAHTARI   aktarici.py ile ayni gizli anahtar, en az 24 karakter
   PANEL_KULLANICI    panel kullanici adi
   PANEL_SIFRE        panel sifresi, en az 8 karakter
+Istege bagli:
+  DUGUM_ANAHTARI     kok dugumun (N1) bilgisayarsiz veri gonderme anahtari, en az 24 karakter
 Sifre acik gitmesin diye onunde HTTPS (nginx/caddy) olmali.
 """
 import base64
@@ -17,18 +19,27 @@ import threading
 import time
 from http.cookies import CookieError, SimpleCookie
 
-from fastapi import Header, HTTPException
+from fastapi import Header, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
+
+from alici import utc_ms
 
 CEREZ = "orman_giris"
 SESSIZ_SN = 30
 EN_COK_SATIR = 500
+DUGUM_EN_COK_BAYT = 32_000        # kutu tek pakette en cok 20 satir yollar
+DUGUM_KAYNAK = "N1 internet"
+ACIK_YOLLAR = ("/api/al", "/api/dugum")   # panel sifresi yerine anahtar isteyen yollar
 
 
 def ayar_oku() -> dict:
     a = {k: os.environ.get(k, "") for k in ("AKTARIM_ANAHTARI", "PANEL_KULLANICI", "PANEL_SIFRE")}
     if len(a["AKTARIM_ANAHTARI"]) < 24 or not a["PANEL_KULLANICI"] or len(a["PANEL_SIFRE"]) < 8:
         sys.exit("--alici icin AKTARIM_ANAHTARI (en az 24), PANEL_KULLANICI ve PANEL_SIFRE (en az 8 karakter) gerekli")
+    a["DUGUM_ANAHTARI"] = os.environ.get("DUGUM_ANAHTARI", "")
+    if a["DUGUM_ANAHTARI"] and len(a["DUGUM_ANAHTARI"]) < 24:
+        sys.exit("DUGUM_ANAHTARI en az 24 karakter olmali")
     return a
 
 
@@ -37,7 +48,7 @@ def esit(a: str, b: str) -> bool:
 
 
 class GirisKatmani:
-    """HTTP ve WebSocket icin kullanici adi/sifre. /api/al haric: orada aktarim anahtari aranir."""
+    """HTTP ve WebSocket icin kullanici adi/sifre. ACIK_YOLLAR haric: orada anahtar aranir."""
 
     def __init__(self, app, ayar: dict):
         self.app = app
@@ -61,7 +72,7 @@ class GirisKatmani:
         return bool(c) and esit(c.value, self.cerez)
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] not in ("http", "websocket") or scope["path"] == "/api/al":
+        if scope["type"] not in ("http", "websocket") or scope["path"] in ACIK_YOLLAR:
             return await self.app(scope, receive, send)
         if not self.girisli(scope):
             if scope["type"] == "websocket":
@@ -91,12 +102,13 @@ class Paket(BaseModel):
 class Alici:
     """aktarici.py'nin yolladigi ham satirlari sirayla isler. Nerede kalindigi diskte tutulur."""
 
-    def __init__(self, merkez, anahtar: str, klasor: str):
-        self.m, self.anahtar = merkez, anahtar
+    def __init__(self, merkez, anahtar: str, klasor: str, dugum_anahtari: str = ""):
+        self.m, self.anahtar, self.dugum_anahtari = merkez, anahtar, dugum_anahtari
         self.yol = os.path.join(klasor, "aktarim.json")
         self.kilit = threading.Lock()
         self.son = 0.0
         self.acik = False
+        self.dugum_son, self.dugum_acik, self.son_paket = 0.0, False, ""
         self.yer = {"dosya": "", "satir": 0}
         if os.path.exists(self.yol):
             with open(self.yol, encoding="utf8") as f:
@@ -119,6 +131,23 @@ class Alici:
         if self.acik and time.monotonic() - self.son > SESSIZ_SN:
             self.acik = False
             self.m.kaynak_durum("aktarici", "YOK", "sahadaki bilgisayardan haber yok")
+        if self.dugum_acik and time.monotonic() - self.dugum_son > SESSIZ_SN:
+            self.dugum_acik = False
+            self.m.kaynak_durum(DUGUM_KAYNAK, "YOK", "kok dugumden haber yok")
+
+    def _dugum_isle(self, govde: str, paket: str):
+        with self.kilit:
+            self.dugum_son = time.monotonic()
+            if not self.dugum_acik:
+                self.dugum_acik = True
+                self.m.kaynak_durum(DUGUM_KAYNAK, "BAGLI")
+            if paket != self.son_paket:             # cevabi kaybolan paket yeniden gelir, ikinci kez yazilmaz
+                for satir in govde.splitlines():
+                    try:
+                        self.m.satir_isle(satir.strip(), DUGUM_KAYNAK)
+                    except (ValueError, KeyError, TypeError, AttributeError) as e:
+                        print("atlanan satir", paket, repr(e), file=sys.stderr)
+                self.son_paket = paket
 
     def ekle(self, app):
         @app.get("/api/al")
@@ -144,3 +173,21 @@ class Alici:
                     self.yer = {"dosya": p.dosya, "satir": p.bas + i + 1}
                 self._kaydet()
                 return self.yer
+
+        if not self.dugum_anahtari:
+            return
+
+        @app.post("/api/dugum")
+        async def dugum(istek: Request, authorization: str = Header(""), x_paket: str = Header("", max_length=40)):
+            """Kok dugumden dogrudan: seri porttaki gibi 'VERI {json}' / 'OLAY {json}' satirlari. Cevaptaki saat dugumu ayarlar."""
+            if not esit(authorization, "Bearer " + self.dugum_anahtari):
+                raise HTTPException(401, "anahtar yanlis")
+            if not x_paket:
+                raise HTTPException(400, "X-Paket yok")
+            govde = b""
+            async for parca in istek.stream():
+                govde += parca
+                if len(govde) > DUGUM_EN_COK_BAYT:
+                    raise HTTPException(413, "paket buyuk")
+            await run_in_threadpool(self._dugum_isle, govde.decode("utf8", "replace"), x_paket)
+            return {"utc": utc_ms()}

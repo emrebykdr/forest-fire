@@ -4,7 +4,8 @@
   Iki kutunun kodu ayni, sadece asagidaki "BU KUTUNUN AYARI" blogu farkli:
     ag_test_N1_mq2      -> MQ-2 olan kutu   (kok dugum, Wi-Fi agini kurar)
     ag_test_N2_deneyap  -> ikinci kutu, artik MQ-2 takili (N1'in agina baglanir)
-  Modem ya da internet gerekmez.
+  Kutularin birbiriyle haberlesmesi icin modem ya da internet gerekmez. N1, sifreler.h'de INTERNET_AG
+  yaziliysa iki kutunun olcumlerini bilgisayar olmadan sunucuya da gonderir (internet.h).
 
   Pinler (iki kutuda da ayni):
     DHT22 out -> D4  | Alev AO -> D35 | Gaz analog -> D34
@@ -56,6 +57,10 @@ const bool  ALEV_YUKSELIR = true;          // true = ciplak alici (alevde yuksel
 
 const char* AG_ADI   = "YANGIN-TEST";
 #include "sifreler.h"   // AG_SIFRE burada; git'e girmez
+#if DUGUM_NO == 1 && defined(INTERNET_AG)
+#define INTERNET_VAR 1
+#include "internet.h"
+#endif
 
 const int DUGUM_SAYISI = 2;
 const int KOK_NO = 1;
@@ -187,7 +192,13 @@ void sunucuyaGonder(const char* yol, const String &json) {
             (const uint8_t*)json.c_str(), json.length(), COAP_APPLICATION_JSON, ++siradakiMid);
 }
 
-void veriYaz(const String &json) { Serial.print("VERI "); Serial.println(json); sunucuyaGonder("sens", json); }
+void veriYaz(const String &json) {
+  Serial.print("VERI "); Serial.println(json);
+  sunucuyaGonder("sens", json);
+#ifdef INTERNET_VAR
+  internetEkle(false, json);
+#endif
+}
 
 void olayYaz(const char* tur, const char* ek) {
   char g[200];
@@ -195,6 +206,9 @@ void olayYaz(const char* tur, const char* ek) {
            MESAJ_SURUMU, DUGUM_NO, (unsigned long)bootNo, (unsigned long)millis(), utcStr().c_str(), tur, ek[0] ? "," : "", ek);
   Serial.print("OLAY "); Serial.println(g);
   sunucuyaGonder("olay", String(g));
+#ifdef INTERNET_VAR
+  internetEkle(true, String(g));
+#endif
 }
 
 void saatKur(uint64_t utc, const char* kaynak) {
@@ -208,6 +222,14 @@ void saatKur(uint64_t utc, const char* kaynak) {
     char ek[40]; snprintf(ek, sizeof(ek), "\"kaynak\":\"%s\"", kaynak);
     olayYaz("saat_ayarlandi", ek);
   }
+}
+
+// kok dugum kendi saatini komsuya iletir
+void saatiIlet() {
+  if (DUGUM_NO != KOK_NO || !saatVar) return;
+  char b[48]; snprintf(b, sizeof(b), "{\"utc\":%llu}", (unsigned long long)utcMs());
+  coap.send(dugumIp(KOMSU_NO), COAP_PORT, "zaman", COAP_NONCON, COAP_PUT, NULL, 0,
+            (const uint8_t*)b, strlen(b), COAP_APPLICATION_JSON, ++siradakiMid);
 }
 
 // ---------------- CoAP: GIDEN ISTEKLER ----------------
@@ -429,11 +451,7 @@ void zamanIstegi(CoapPacket &p, IPAddress ip, int port) {
   if (!sunucuVar || sunucuIp != ip) Serial.printf("[SUNUCU] %s baglandi\n", ip.toString().c_str());
   sunucuIp = ip; sunucuVar = true; sunucuSonMs = simdiMs();
   saatKur(utc, "sunucu");
-  if (DUGUM_NO == KOK_NO && saatVar) {
-    char b[48]; snprintf(b, sizeof(b), "{\"utc\":%llu}", (unsigned long long)utcMs());
-    coap.send(dugumIp(KOMSU_NO), COAP_PORT, "zaman", COAP_NONCON, COAP_PUT, NULL, 0,
-              (const uint8_t*)b, strlen(b), COAP_APPLICATION_JSON, ++siradakiMid);
-  }
+  saatiIlet();
 }
 
 void healthIstegi(CoapPacket &p, IPAddress ip, int port) {
@@ -557,6 +575,7 @@ void komutOku() {
         utc = utc * 10 + (d - '0');
       }
       saatKur(utc, "seri port");
+      saatiIlet();
     }
     else if (c == 'p' && !pingCalisiyor) {
       pingCalisiyor = true;
@@ -576,6 +595,9 @@ void durumYaz() {
   Serial.printf(" | saat %s", saatVar ? "var" : "YOK");
   if (DUGUM_NO == KOK_NO) Serial.printf(" | sunucu %s", sunucuVar ? "bagli" : "yok");
   Serial.println();
+#ifdef INTERNET_VAR
+  internetDurumYaz();
+#endif
   if (dhtHata >= 4) Serial.println("UYARI: DHT22 okunamiyor (+ 3V3, - GND, out D4)");
 }
 
@@ -586,7 +608,12 @@ void ledGuncelle() {
 
 void agKur() {
 #if DUGUM_NO == 1
+#ifdef INTERNET_VAR
+  WiFi.mode(internetAcik() ? WIFI_AP_STA : WIFI_AP);
+  WiFi.setSleep(false);
+#else
   WiFi.mode(WIFI_AP);
+#endif
   WiFi.softAPConfig(dugumIp(1), dugumIp(1), IPAddress(255, 255, 255, 0), dugumIp(10));   // telefon/PC .10'dan baslar
   bool tamam = WiFi.softAP(AG_ADI, AG_SIFRE, 6);
   Serial.printf("Ag %s: %s, IP %s\n", tamam ? "kuruldu" : "KURULAMADI", AG_ADI, WiFi.softAPIP().toString().c_str());
@@ -638,6 +665,9 @@ void setup() {
   coap.server(zamanIstegi, "zaman");
   coap.response(cevapGeldi);
   coap.start(COAP_PORT);
+#ifdef INTERNET_VAR
+  internetBaslat();
+#endif
 
   tabanlariOlc();
   yardim();
@@ -652,6 +682,12 @@ void loop() {
   pingYurut();
   agiKoru();
   komutOku();
+#ifdef INTERNET_VAR
+  {                                          // sunucu her cevapta saati yollar, dakikada bir kullanilir
+    uint64_t utc;
+    if (netSaat && (!saatVar || gecti(saatAyarMs, 60000)) && xQueueReceive(netSaat, &utc, 0) == pdTRUE) { saatKur(utc, "internet"); saatiIlet(); }
+  }
+#endif
 
   if (gecti(sonDhtMs, 2500)) { sonDhtMs = millis(); dhtOku(); }
   if (gecti(sonSaniyeMs, 1000)) { sonSaniyeMs = millis(); analogOku(); karar(); }
