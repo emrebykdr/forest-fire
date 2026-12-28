@@ -1,0 +1,11 @@
+.harita-kap { min-height: 420px; }
+.harita-isaret { display: block; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.45)); }
+.harita-isaret:hover { filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.6)); }
+/* isaret noktasi alevin altinda kalmasin diye kutunun ustune kaldirilir */
+.harita-alev { display: block; transform: translateY(-34px); pointer-events: auto; }
+.harita-isaret:has(.harita-alev) { pointer-events: none; }
+.harita-kap .maplibregl-ctrl-attrib { background: var(--card); color: var(--muted-foreground); font-size: 11px; }
+.harita-kap .maplibregl-ctrl-attrib a { color: inherit; }
+.dark .harita-kap .maplibregl-ctrl-attrib-button { filter: invert(1); }
+.harita-kap .maplibregl-ctrl-scale { background: color-mix(in srgb, var(--card) 80%, transparent); color: var(--foreground); border-color: var(--foreground); }
+@media (max-width: 767px) { .harita-kap .maplibregl-ctrl-scale { display: none; } .panel-acik .maplibregl-ctrl-bottom-right { display: none; } }

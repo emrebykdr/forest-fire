@@ -8,7 +8,7 @@ Orman yangini izleme paneli: veri alici + REST/WebSocket API + web arayuzu.
   python panel_sunucu.py --alici                      # internetteki sunucu, ayarlar uzak.py basinda
 
 Tarayici: http://127.0.0.1:8000  (arayuz once: cd ../panel && npm run build)
-Gerekli: pip install fastapi uvicorn pyserial aiocoap
+Gerekli: pip install fastapi uvicorn websockets pyserial aiocoap
 """
 import argparse
 import asyncio
@@ -77,6 +77,10 @@ if arg.alici:
     alici = Alici(merkez, ayar["AKTARIM_ANAHTARI"], VERI)
     alici.ekle(app)
     app.add_middleware(GirisKatmani, ayar=ayar)
+
+
+from harita_api import HaritaKayit  # noqa: E402
+HaritaKayit(merkez, VERI).ekle(app)
 
 
 def dugum_durumu(simdi: int):

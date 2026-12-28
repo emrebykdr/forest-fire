@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react"
 import { MotionConfig, motion } from "motion/react"
-import { BellRing, LayoutDashboard, Moon, Radio, ShieldCheck, Sun, Trees, Video, Volume2, VolumeX } from "lucide-react"
+import { BellRing, LayoutDashboard, Map as HaritaIkonu, Moon, Radio, ShieldCheck, Sun, Trees, Video, Volume2, VolumeX } from "lucide-react"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { CanliBaglam, sistemOzeti, useCanliKaynak, useSimdi, yasHesapla } from "@/lib/veri"
 import { cn } from "@/lib/utils"
@@ -14,9 +14,11 @@ const DugumSayfasi = lazy(() => import("@/sayfalar/DugumSayfasi"))
 const Olaylar = lazy(() => import("@/sayfalar/Olaylar"))
 const VeriKalitesi = lazy(() => import("@/sayfalar/VeriKalitesi"))
 const Kamera = lazy(() => import("@/sayfalar/Kamera"))
+const Harita = lazy(() => import("@/sayfalar/Harita"))
 
 const SAYFALAR = [
   { yol: "genel", ad: "Genel bakış", ikon: LayoutDashboard, alt: "Wi-Fi komşu doğrulama ağı" },
+  { yol: "harita", ad: "Harita", ikon: HaritaIkonu, alt: "Konum, rota ve rüzgâr" },
   { yol: "dugum", ad: "Düğümler", ikon: Radio, alt: "Sensör ölçümleri ve geçmiş" },
   { yol: "olaylar", ad: "Olaylar ve alarmlar", ikon: BellRing, alt: "Kalıcı olay kaydı" },
   { yol: "kalite", ad: "Veri kalitesi", ikon: ShieldCheck, alt: "Ham ve işlenmiş veri ayrımı" },
@@ -228,10 +230,11 @@ export default function App() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
-                className="mx-auto w-full max-w-[1600px] flex-1 space-y-6 p-4 outline-none md:p-6"
+                className={yol === "harita" ? "relative w-full flex-1 outline-none" : "mx-auto w-full max-w-[1600px] flex-1 space-y-6 p-4 outline-none md:p-6"}
               >
                 <Suspense fallback={null}>
                   {yol === "genel" && <GenelBakis git={git} />}
+                  {yol === "harita" && <Harita />}
                   {yol === "dugum" && <DugumSayfasi secili={arg} git={git} />}
                   {yol === "olaylar" && <Olaylar />}
                   {yol === "kalite" && <VeriKalitesi />}
