@@ -22,8 +22,8 @@ const GRAFIKLER = [
   { anahtar: "alev_mv", ad: "Alev", birim: "mV", ondalik: 0, renk: "var(--chart-4)", aciklama: "Ham ADC, tabandan sapması alev demek" },
 ] as const
 
-/** Bundan uzun veri kesintisinde çizgi birleştirilmez. */
-const KESINTI_MS = 60_000
+/** Bundan uzun veri kesintisinde çizgi birleştirilmez. Uzun aralıkta sunucu veriyi 1500 noktaya seyreltir, sınır ona göre büyür. */
+const kesintiSiniri = (dakika: number) => Math.max(30_000, (dakika * 60_000 * 3) / 1500)
 
 const birimli = (v: string, birim: string) => (birim === "%" ? `%${v}` : `${v} ${birim}`)
 
@@ -50,10 +50,10 @@ export default function DugumSayfasi({ secili, git }: { secili: string | null; g
           gaz_isinma: o.isinma || onceki?.isinma ? o.gaz_mv : null,
           alev_mv: o.alev_mv,
         }
-        const kesinti = onceki && t - zaman(onceki) > KESINTI_MS
+        const kesinti = onceki && t - zaman(onceki) > kesintiSiniri(dakika)
         return kesinti ? [{ t: t - 1, T: null, H: null, gaz_mv: null, gaz_isinma: null, alev_mv: null }, nokta] : [nokta]
       }),
-    [olcumler],
+    [olcumler, dakika],
   )
   const bolgeler = useMemo(() => duzeyBolgeleri(olcumler), [olcumler])
   const iyi = olcumler.filter((o) => o.kalite === "IYI").length
@@ -67,7 +67,7 @@ export default function DugumSayfasi({ secili, git }: { secili: string | null; g
       <section className="overflow-hidden rounded-xl border bg-card">
         <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-5">
           <h2 className="baslik text-lg tracking-[-0.01em]">Kayıtlı sensör düğümleri</h2>
-          <span className="etiket-mono text-muted-foreground">Wi-Fi yıldız ağı · CoAP · 10 sn örnekleme</span>
+          <span className="etiket-mono text-muted-foreground">Wi-Fi yıldız ağı · CoAP · 2 sn örnekleme</span>
         </div>
         <Table>
           <TableHeader>

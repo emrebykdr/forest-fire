@@ -12,7 +12,7 @@ from kalite import ISLEME_SURUMU, KaliteDenetci
 from veritabani import HamYazici, Veritabani
 
 SAAT_ARALIK = 60          # sn
-RAPOR_MS = 10_000         # dugumlerin /sens araligi; 3 kati gecerse dugum KAYIP sayilir
+KAYIP_MS = 15_000         # dugumler 2 sn'de bir gonderir; bu kadar sessiz kalan dugum KAYIP sayilir
 
 
 def utc_ms() -> int:

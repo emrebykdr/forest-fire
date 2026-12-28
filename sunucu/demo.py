@@ -10,8 +10,9 @@ import random
 import threading
 import time
 
-from alici import RAPOR_MS, Merkez, utc_ms
+from alici import Merkez, utc_ms
 
+RAPOR_MS = 10_000         # yapay veri araligi (gercek dugumler 2 sn)
 ARALIK = RAPOR_MS / 1000
 
 

@@ -76,7 +76,7 @@ const uint32_t OLCUT_HATIRLA = 30000;      // olcutler ayni saniyede gelmeyebili
 const uint32_t ONAY_PENCERE = 120000;      // /state: son 120 sn
 const uint32_t YENIDEN_SOR_ORTA = 60000;
 const uint32_t YENIDEN_SOR_DUSUK = 20000;
-const uint32_t SENS_NORMAL = 10000, SENS_SUPHE = 5000;   // sahada 60 sn / 5 sn olacak
+const uint32_t SENS_NORMAL = 2000, SENS_SUPHE = 2000;   // sahada 60 sn / 5 sn olacak
 const uint32_t KOMSU_KAYIP = 35000;
 const uint32_t ACK_BEKLE = 1000;           // her tekrarda iki katina cikar
 const uint8_t  DENEME_SAYISI = 4;          // 1+2+4+8 = 15 sn sonra "ulasilamadi"

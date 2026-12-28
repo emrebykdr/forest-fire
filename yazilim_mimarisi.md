@@ -80,7 +80,7 @@ Her ölçümde üç zaman olur: `ms` (düğüm sayacı), `ts` (ölçüm anı, UT
 | Durum | Nasıl anlaşılır | Bayrak |
 |---|---|---|
 | Geç gelen veri | `alis - ts` > 30 sn | `GEC` |
-| Düğüm sustu | Son mesajın üstünden normal aralığın 3 katı geçti (rapor 10 sn ise 30 sn) | düğüm durumu `KAYIP` |
+| Düğüm sustu | Son mesajın üstünden 15 sn geçti (rapor aralığı 2 sn) | düğüm durumu `KAYIP` |
 | Kayıp mesaj | Aynı `boot` içinde `seq` atladı | `ARALIK` |
 | Tekrar gelen mesaj | Aynı `id` + `boot` + `seq` daha önce geldi | atılmaz, `TEKRAR` işaretlenir |
 | Yeniden başlama | `boot` arttı ya da `seq` sıfırlandı | olay: `YENIDEN_BASLADI` |

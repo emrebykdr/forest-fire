@@ -134,6 +134,8 @@ export default function GenelBakis({ git }: { git: (y: string) => void }) {
   const sonAlarm = Math.max(0, ...dugumler.map((d) => d.son_alarm ?? 0))
   const canli = dugumler.filter((d) => yasHesapla(d, saatFarki, simdi).cevrimici)
   const enKotu = canli.reduce<Duzey>((en, d) => (SIRA.indexOf(d.duzey) > SIRA.indexOf(en) ? d.duzey : en), "NORMAL")
+  const veriYok = oz.cevrimici === 0
+  const sessiz = dugumler.length - oz.cevrimici
   const guncelleme = dugumler.length ? Math.max(...dugumler.map((d) => d.alis)) : null
 
   return (
@@ -143,13 +145,15 @@ export default function GenelBakis({ git }: { git: (y: string) => void }) {
         cevrimici={(d) => yasHesapla(d, saatFarki, simdi).cevrimici}
         sec={(ad) => git("dugum/" + ad)}
         ozet={{
-          durum: oz.alarm ? "Alarm" : enKotu === "DUSUK" ? "Şüphe" : "Normal",
-          alt: oz.alarm
+          durum: veriYok ? "Veri yok" : oz.alarm ? "Alarm" : enKotu === "DUSUK" ? "Şüphe" : "Normal",
+          alt: veriYok
+            ? "Hiçbir düğümden ölçüm gelmiyor, sahanın durumu bilinmiyor"
+            : oz.alarm
             ? `${oz.alarm} düğüm orta ya da yüksek düzeyde, komşu onayı bekleniyor ya da alındı`
             : enKotu === "DUSUK"
               ? "Bir düğüm şüphe bildirdi, komşusuna soruyor"
-              : `${oz.cevrimici} düğüm ölçüm gönderiyor, eşik aşan ölçüt yok`,
-          vurgu: DUZEY_METIN[oz.alarm ? "ORTA" : enKotu],
+              : `${oz.cevrimici} düğüm ölçüm gönderiyor${sessiz ? `, ${sessiz} düğüm sessiz` : ""}, eşik aşan ölçüt yok`,
+          vurgu: veriYok ? "text-muted-foreground" : DUZEY_METIN[oz.alarm ? "ORTA" : enKotu],
           aktif: oz.cevrimici,
           toplam: dugumler.length,
           guncelleme,
@@ -158,7 +162,7 @@ export default function GenelBakis({ git }: { git: (y: string) => void }) {
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Ozet baslik="Ölçüm (24 sa)" deger={sayi(toplam)} alt={`Son 24 saatte ${dugumler.length} düğümden alınan ölçümler`} />
-        <Ozet baslik="Çevrimiçi düğüm" deger={`${oz.cevrimici} / ${dugumler.length}`} alt="Son 30 saniye içinde veri gönderenler" />
+        <Ozet baslik="Çevrimiçi düğüm" deger={`${oz.cevrimici} / ${dugumler.length}`} alt="Son 15 saniye içinde veri gönderenler" />
         <Ozet
           baslik="Veri kaybı (24 sa)"
           deger={toplam ? yuzde(kayip / (toplam + kayip), 2) : "—"}

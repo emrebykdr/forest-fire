@@ -178,10 +178,10 @@ function olcumuIsle(d: Durum, m: CanliMesaj): Durum {
 }
 
 /** Son olcumun yasi ve baglanti durumu tarayicida, her saniye yeniden hesaplanir. */
-export const RAPOR_MS = 10_000
+export const KAYIP_MS = 15_000
 export function yasHesapla(d: DugumDurum, saatFarki: number, simdi = Date.now()) {
   const yas = Math.max(0, simdi + saatFarki - d.alis)
-  return { yas, cevrimici: yas < 3 * RAPOR_MS }
+  return { yas, cevrimici: yas < KAYIP_MS }
 }
 
 export function useSimdi(aralik = 1000) {

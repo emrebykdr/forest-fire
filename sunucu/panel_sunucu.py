@@ -22,7 +22,7 @@ from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from alici import RAPOR_MS, Merkez, SeriKaynak, coap_baslat, utc_ms
+from alici import KAYIP_MS, Merkez, SeriKaynak, coap_baslat, utc_ms
 from kalite import BAYAT, BILGI, YANLIS
 
 BURASI = os.path.dirname(os.path.abspath(__file__))
@@ -77,7 +77,7 @@ def dugum_durumu(simdi: int):
     for r in son:
         yas = simdi - r["alis"]
         s = sayac.get(r["dugum"], {"n": 0, "iyi": 0})
-        out.append({**r, "yas_ms": yas, "baglanti": "CEVRIMICI" if yas < 3 * RAPOR_MS else "KAYIP",
+        out.append({**r, "yas_ms": yas, "baglanti": "CEVRIMICI" if yas < KAYIP_MS else "KAYIP",
                     "saat": bool(r["ts"]), "gun_mesaj": s["n"], "gun_iyi": s["iyi"] or 0,
                     "son_alarm": son_alarm.get(r["dugum"]), "son_acilis": acilis.get(r["dugum"])})
     return out
