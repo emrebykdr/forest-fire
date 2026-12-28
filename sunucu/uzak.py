@@ -4,7 +4,7 @@ Internetteki sunucu icin: anahtarla veri kabulu ve panel girisi (panel_sunucu.py
 Ortam degiskenleri (ucu de zorunlu):
   AKTARIM_ANAHTARI   aktarici.py ile ayni gizli anahtar, en az 24 karakter
   PANEL_KULLANICI    panel kullanici adi
-  PANEL_SIFRE        panel sifresi, en az 10 karakter
+  PANEL_SIFRE        panel sifresi, en az 8 karakter
 Sifre acik gitmesin diye onunde HTTPS (nginx/caddy) olmali.
 """
 import base64
@@ -27,8 +27,8 @@ EN_COK_SATIR = 500
 
 def ayar_oku() -> dict:
     a = {k: os.environ.get(k, "") for k in ("AKTARIM_ANAHTARI", "PANEL_KULLANICI", "PANEL_SIFRE")}
-    if len(a["AKTARIM_ANAHTARI"]) < 24 or not a["PANEL_KULLANICI"] or len(a["PANEL_SIFRE"]) < 10:
-        sys.exit("--alici icin AKTARIM_ANAHTARI (en az 24), PANEL_KULLANICI ve PANEL_SIFRE (en az 10 karakter) gerekli")
+    if len(a["AKTARIM_ANAHTARI"]) < 24 or not a["PANEL_KULLANICI"] or len(a["PANEL_SIFRE"]) < 8:
+        sys.exit("--alici icin AKTARIM_ANAHTARI (en az 24), PANEL_KULLANICI ve PANEL_SIFRE (en az 8 karakter) gerekli")
     return a
 
 
