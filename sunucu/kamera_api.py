@@ -1,7 +1,7 @@
 """
 Kamera goruntusu, model skorlari ve SANAL itfaiye bildirimi.
 
-kamera_koprusu.py kamerayi USB'den okuyup POST /api/kamera ile buraya yollar.
+Kamera (yazilim/kamera_yapay_zeka) Wi-Fi ile ya da kamera_koprusu.py USB uzerinden POST /api/kamera ile yollar.
 Kural: sensor alarmi VE kameranin kendi dogrulamasi kisa arayla birlikte gorulurse bir bildirim kaydi acilir.
 Bildirim hicbir kuruma gonderilmez, yalnizca panelin Itfaiye sayfasinda gosterilir.
 """
@@ -46,8 +46,9 @@ class Kare(BaseModel):
 
 
 class KameraKayit:
-    def __init__(self, merkez, klasor: str, harita, anahtar: str = ""):
-        self.m, self.harita, self.anahtar = merkez, harita, anahtar
+    def __init__(self, merkez, klasor: str, harita, anahtarlar=()):
+        self.m, self.harita = merkez, harita
+        self.anahtarlar = [a for a in anahtarlar if a]     # bilgisayardaki kopru ya da kameranin kendisi
         self.klasor = os.path.join(klasor, "kamera")
         os.makedirs(self.klasor, exist_ok=True)
         self.kilit = threading.Lock()
@@ -171,12 +172,12 @@ class KameraKayit:
             self.m.yayinla({"tip": "bildirim"})
             return {"tamam": True}
 
-        if not self.anahtar:
+        if not self.anahtarlar:
             return
 
         @app.post("/api/kamera")
         async def kamera_al(istek: Request, authorization: str = Header("")):
-            if not esit(authorization, "Bearer " + self.anahtar):
+            if not any([esit(authorization, "Bearer " + a) for a in self.anahtarlar]):
                 raise HTTPException(401, "anahtar yanlis")
             govde = b""
             async for parca in istek.stream():

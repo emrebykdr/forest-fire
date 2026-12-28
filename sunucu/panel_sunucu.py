@@ -84,7 +84,7 @@ from harita_api import HaritaKayit  # noqa: E402
 from kamera_api import KameraKayit  # noqa: E402
 harita = HaritaKayit(merkez, VERI)
 harita.ekle(app)
-kamera = KameraKayit(merkez, VERI, harita, ayar["AKTARIM_ANAHTARI"] if alici else "")
+kamera = KameraKayit(merkez, VERI, harita, (ayar["AKTARIM_ANAHTARI"], ayar["DUGUM_ANAHTARI"]) if alici else ())
 kamera.ekle(app)
 
 
