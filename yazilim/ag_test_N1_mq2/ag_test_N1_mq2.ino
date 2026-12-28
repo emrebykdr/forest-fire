@@ -3,13 +3,12 @@
 
   Iki kutunun kodu ayni, sadece asagidaki "BU KUTUNUN AYARI" blogu farkli:
     ag_test_N1_mq2      -> MQ-2 olan kutu   (kok dugum, Wi-Fi agini kurar)
-    ag_test_N2_deneyap  -> Deneyap olan kutu (N1'in agina baglanir)
+    ag_test_N2_deneyap  -> ikinci kutu, artik MQ-2 takili (N1'in agina baglanir)
   Modem ya da internet gerekmez.
 
   Pinler (iki kutuda da ayni):
     DHT22 out -> D4  | Alev AO -> D35 | Gaz analog -> D34
-    N1: MQ-2 5 V ile beslenir, AO MUTLAKA gerilim bolucuden gecip D34'e gider.
-    N2: Deneyap 3V3 ile beslenir, A0 -> D34.
+    Iki kutuda da MQ-2 var, 5 V ile beslenir, AO MUTLAKA gerilim bolucuden gecip D34'e gider.
 
   CoAP kaynaklari (UDP 5683):
     /sens    olcumler, komsuya onaysiz (NON) POST; GET ile de okunur
@@ -52,6 +51,7 @@
 const char* GAZ_MODUL = "MQ-2";
 const char* GAZ_KOD = "mq2";                // veri mesajindaki kisa ad
 const int   GAZ_ESIK_YUZDE = 30;           // tabana gore artis
+const bool  ALEV_YUKSELIR = true;          // true = ciplak alici (alevde yukselir), false = hazir modul (alevde duser)
 // ====================================================
 
 const char* AG_ADI   = "YANGIN-TEST";
@@ -67,7 +67,8 @@ const int PIN_DHT = 4, PIN_ALEV = 35, PIN_GAZ = 34, PIN_LED = 2;
 // ---------------- ESIKLER (baslangic degeri, testle ayarlanacak) ----------------
 const float SICAKLIK_HIZ_ESIK = 3.0f;      // C/dk artis
 const float NEM_HIZ_ESIK = -8.0f;          // %/dk dusus
-const int   ALEV_ESIK_YUZDE = 40;          // tabana gore dusus
+const int   ALEV_ESIK_YUZDE = ALEV_YUKSELIR ? 10 : 40;   // yukselen: taban-tavan araliginin yuzdesi (~300 mV), dusen: tabana gore dusus
+const float ALEV_TAVAN = 3100.0f;          // mV, ADC ust siniri
 
 // ---------------- SURELER (ms) ----------------
 const uint32_t GAZ_ISINMA = 180000;
@@ -492,7 +493,8 @@ void tabanlariOlc() {
   Serial.printf("Taban: gaz %.0f mV, alev %.0f mV\n", gazTaban, alevTaban);
   if (gazTaban < 30)   Serial.println("UYARI: gaz 0'a yakin. Modul enerji aliyor mu, analog uc D34'te mi?");
   if (gazTaban > 3000) Serial.println("UYARI: D34 ust sinirda. USB'yi cek, bolucuyu / A0 gerilimini olc.");
-  if (alevTaban < 800) Serial.println("UYARI: alev tabani dusuk. Isik goruyor olabilir ya da AO D35'te degil.");
+  if (ALEV_YUKSELIR && alevTaban > 1000) Serial.println("UYARI: alev tabani yuksek. Gunes ya da lamba goruyor olabilir.");
+  if (!ALEV_YUKSELIR && alevTaban < 800) Serial.println("UYARI: alev tabani dusuk. Isik goruyor olabilir ya da AO D35'te degil.");
 }
 
 void dhtOku() {
@@ -522,7 +524,8 @@ void analogOku() {                         // saniyede bir
   if (!isindi && millis() >= GAZ_ISINMA) { isindi = true; gazTaban = gazMv; Serial.println("[GAZ] isinma bitti, gaz olcutu acildi"); }
 
   gazYuzde = gazTaban >= 30 ? (int)((gazMv - gazTaban) * 100 / gazTaban) : 0;
-  alevYuzde = alevTaban >= 800 ? (int)((alevTaban - alevMv) * 100 / alevTaban) : 0;
+  if (ALEV_YUKSELIR) alevYuzde = alevTaban < 2500 ? (int)((alevMv - alevTaban) * 100 / (ALEV_TAVAN - alevTaban)) : 0;
+  else alevYuzde = alevTaban >= 800 ? (int)((alevTaban - alevMv) * 100 / alevTaban) : 0;
   gazSurekli = isindi && gazYuzde >= GAZ_ESIK_YUZDE ? min(gazSurekli + 1, 200) : 0;
   alevSurekli = alevYuzde >= ALEV_ESIK_YUZDE ? min(alevSurekli + 1, 200) : 0;
   if (gazSurekli >= 3) olcutMs[O_GAZ] = simdiMs();
@@ -568,7 +571,7 @@ void durumYaz() {
   Serial.printf("N%d | T %s C (%+.1f/dk) | Nem %%%s (%+.1f/dk) | Gaz %d mV (%+d%%)", DUGUM_NO,
                 sayi(sicaklik).c_str(), sicaklikHiz, sayi(nem).c_str(), nemHiz, gazMv, gazYuzde);
   if (millis() < GAZ_ISINMA) Serial.printf(" isiniyor %lu sn", (unsigned long)((GAZ_ISINMA - millis()) / 1000));
-  Serial.printf(" | Alev %d mV (%+d%%) | %s | N%d %s", alevMv, -alevYuzde, DUZEY_AD[duzey], KOMSU_NO, komsuVar ? "bagli" : "YOK");
+  Serial.printf(" | Alev %d mV (%+d%%) | %s | N%d %s", alevMv, ALEV_YUKSELIR ? alevYuzde : -alevYuzde, DUZEY_AD[duzey], KOMSU_NO, komsuVar ? "bagli" : "YOK");
   if (komsuVar) Serial.printf(" %d dBm", rssiOku());
   Serial.printf(" | saat %s", saatVar ? "var" : "YOK");
   if (DUGUM_NO == KOK_NO) Serial.printf(" | sunucu %s", sunucuVar ? "bagli" : "yok");

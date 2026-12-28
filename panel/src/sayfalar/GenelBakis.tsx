@@ -68,7 +68,7 @@ function DugumKarti({ d, git, yas }: { d: DugumDurum; git: (y: string) => void; 
         <Deger ad="Sıcaklık" deger={sayi(d.T, 1)} birim="°C" />
         <Deger ad="Nem" deger={sayi(d.H, 1)} birim="%" />
         <Deger ad="Gaz" deger={sayi(d.gaz_mv)} birim="mV" ek={d.isinma ? "ısınıyor" : `taban +%${d.gazY}`} />
-        <Deger ad="Alev" deger={sayi(d.alev_mv)} birim="mV" ek={`taban −%${d.alevY}`} />
+        <Deger ad="Alev" deger={sayi(d.alev_mv)} birim="mV" ek={`sapma %${d.alevY}`} />
       </div>
       <footer className="mt-5 flex items-center justify-between gap-3 border-t pt-4">
         <span className="etiket-mono min-w-0 text-muted-foreground">

@@ -18,9 +18,12 @@ const ARALIKLAR: [number, string][] = [
 const GRAFIKLER = [
   { anahtar: "T", ad: "Sıcaklık", birim: "°C", ondalik: 1, renk: "var(--chart-1)", aciklama: "DHT22" },
   { anahtar: "H", ad: "Bağıl nem", birim: "%", ondalik: 1, renk: "var(--chart-1)", aciklama: "DHT22" },
-  { anahtar: "gaz_mv", ad: "Gaz", birim: "mV", ondalik: 0, renk: "var(--chart-3)", aciklama: "Ham ADC, ısınma hariç" },
-  { anahtar: "alev_mv", ad: "Alev", birim: "mV", ondalik: 0, renk: "var(--chart-4)", aciklama: "Ham ADC, düşmesi alev demek" },
+  { anahtar: "gaz_mv", ad: "Gaz", birim: "mV", ondalik: 0, renk: "var(--chart-3)", aciklama: "Ham ADC, kesik çizgi: sensör ısınıyor" },
+  { anahtar: "alev_mv", ad: "Alev", birim: "mV", ondalik: 0, renk: "var(--chart-4)", aciklama: "Ham ADC, tabandan sapması alev demek" },
 ] as const
+
+/** Bundan uzun veri kesintisinde çizgi birleştirilmez. */
+const KESINTI_MS = 60_000
 
 const birimli = (v: string, birim: string) => (birim === "%" ? `%${v}` : `${v} ${birim}`)
 
@@ -35,13 +38,21 @@ export default function DugumSayfasi({ secili, git }: { secili: string | null; g
 
   const veri = useMemo(
     () =>
-      olcumler.map((o) => ({
-        t: zaman(o),
-        T: o.T,
-        H: o.H,
-        gaz_mv: o.isinma ? null : o.gaz_mv,
-        alev_mv: o.alev_mv,
-      })),
+      olcumler.flatMap((o, i) => {
+        const t = zaman(o)
+        const onceki = olcumler[i - 1]
+        const nokta = {
+          t,
+          T: o.T,
+          H: o.H,
+          gaz_mv: o.isinma ? null : o.gaz_mv,
+          // ısınma çizgisi ilk geçerli ölçüme kadar uzar, arada boşluk kalmaz
+          gaz_isinma: o.isinma || onceki?.isinma ? o.gaz_mv : null,
+          alev_mv: o.alev_mv,
+        }
+        const kesinti = onceki && t - zaman(onceki) > KESINTI_MS
+        return kesinti ? [{ t: t - 1, T: null, H: null, gaz_mv: null, gaz_isinma: null, alev_mv: null }, nokta] : [nokta]
+      }),
     [olcumler],
   )
   const bolgeler = useMemo(() => duzeyBolgeleri(olcumler), [olcumler])
@@ -151,7 +162,10 @@ export default function DugumSayfasi({ secili, git }: { secili: string | null; g
               ) : veri.length ? (
                 <Grafik
                   veri={veri}
-                  seriler={[{ anahtar: g.anahtar, ad: g.ad, renk: g.renk }]}
+                  seriler={[
+                    ...(g.anahtar === "gaz_mv" ? [{ anahtar: "gaz_isinma", ad: "Gaz (ısınıyor)", renk: g.renk, kesik: true }] : []),
+                    { anahtar: g.anahtar, ad: g.ad, renk: g.renk },
+                  ]}
                   birim={g.birim}
                   ondalik={g.ondalik}
                   bolgeler={bolgeler}

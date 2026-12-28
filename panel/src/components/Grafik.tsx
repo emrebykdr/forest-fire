@@ -6,6 +6,7 @@ export interface Seri {
   anahtar: string
   ad: string
   renk: string
+  kesik?: boolean
 }
 
 export interface Bolge {
@@ -87,6 +88,8 @@ export function Grafik({
             type="monotone"
             stroke={`var(--color-${s.anahtar})`}
             strokeWidth={1.6}
+            strokeDasharray={s.kesik ? "4 4" : undefined}
+            strokeOpacity={s.kesik ? 0.7 : 1}
             dot={false}
             connectNulls={bosluklariBirlestir}
             isAnimationActive={false}
