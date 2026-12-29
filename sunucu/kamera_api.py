@@ -166,6 +166,8 @@ class KameraKayit:
             for r in out:
                 for a in ("sensor", "kamera", "konum", "kime"):
                     r[a] = json.loads(r[a]) if r[a] else None
+                if "dugumler" not in r["sensor"]:       # 29.12.2026 oncesi kayit: tek dugum ya da yalniz kamera
+                    r["sensor"] = {"dugumler": [r["sensor"]] if r["sensor"].get("dugum") else []}
             return out
 
         @app.get("/api/bildirim/{bid}/foto")

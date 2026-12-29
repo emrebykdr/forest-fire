@@ -35,6 +35,12 @@ function Kart({ b }: { b: Bildirim }) {
               <dt className="text-muted-foreground">Konum</dt>
               <dd className="font-medium">{b.konum ? `${b.konum.lat.toFixed(5)}, ${b.konum.lon.toFixed(5)}` : "Kutuların konumu girilmemiş"}</dd>
             </div>
+            {b.sensor.dugumler.length === 0 && (
+              <div>
+                <dt className="text-muted-foreground">Sensör alarmı</dt>
+                <dd className="font-medium">Yok, ihbarı kamera tek başına açtı</dd>
+              </div>
+            )}
             {b.sensor.dugumler.map((d) => (
               <div key={d.dugum}>
                 <dt className="text-muted-foreground">{d.dugum} kutusu</dt>
