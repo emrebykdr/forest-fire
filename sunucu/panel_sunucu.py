@@ -81,7 +81,7 @@ if arg.alici:
 
 
 from harita_api import HaritaKayit  # noqa: E402
-from kamera_api import KameraKayit  # noqa: E402
+from kamera_api import KameraKayit, algilayanlar  # noqa: E402
 harita = HaritaKayit(merkez, VERI)
 harita.ekle(app)
 kamera = KameraKayit(merkez, VERI, harita, (ayar["AKTARIM_ANAHTARI"], ayar["DUGUM_ANAHTARI"]) if alici else ())
@@ -99,13 +99,14 @@ def dugum_durumu(simdi: int):
         "THEN json_extract(ayrinti,'$.kaynak') END, dugum) dugum, MAX(alis) alis FROM olay WHERE tur='alarm' GROUP BY 1")}
     acilis = {r["dugum"]: r["alis"] for r in db.sorgu(
         "SELECT dugum, MAX(alis) alis FROM olay WHERE tur='acilis' GROUP BY dugum")}
+    algilama = {x["dugum"]: x["zaman"] for x in algilayanlar(db, simdi) if not x["deneme"]}
     out = []
     for r in son:
         yas = simdi - r["alis"]
         s = sayac.get(r["dugum"], {"n": 0, "iyi": 0})
         out.append({**r, "yas_ms": yas, "baglanti": "CEVRIMICI" if yas < KAYIP_MS else "KAYIP",
                     "saat": bool(r["ts"]), "gun_mesaj": s["n"], "gun_iyi": s["iyi"] or 0,
-                    "son_alarm": son_alarm.get(r["dugum"]), "son_acilis": acilis.get(r["dugum"])})
+                    "son_alarm": son_alarm.get(r["dugum"]), "algilama": algilama.get(r["dugum"]), "son_acilis": acilis.get(r["dugum"])})
     return out
 
 

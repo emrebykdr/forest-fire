@@ -57,7 +57,7 @@ function SunucudanKamera({ k }: { k: ReturnType<typeof useKamera> }) {
           <KameraSkor k={son} />
         </div>
         <p className="mt-5 text-[13px] text-muted-foreground">
-          Skorları ve kararı kameradaki model verir. Tespit 5 saniye sürerse sanal itfaiye ekranına ihbar gider.
+          Skorları ve kararı kameradaki model verir. İhbar için iki düğümün de yangın algılamış olması gerekir.
         </p>
       </section>
     </div>

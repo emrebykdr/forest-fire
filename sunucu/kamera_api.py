@@ -2,8 +2,8 @@
 Kamera goruntusu, model skorlari ve SANAL itfaiye bildirimi.
 
 Kamera (yazilim/kamera_yapay_zeka) Wi-Fi ile ya da kamera_koprusu.py USB uzerinden POST /api/kamera ile yollar.
-Kural: kamera YALNIZ_MS boyunca kesintisiz yangin tespit ederse tek basina, sensor alarmi da varsa hemen bir
-bildirim kaydi acilir. Kameranin actigi ihbari sonradan sensor dogrularsa ayni kayit guncellenir.
+Asamalar: 1) bir dugum algilar, panel uyarir. 2) ikinci dugum de algilar, panel kamera goruntusunu acar.
+3) kamera da yangin tespit ederse bildirim kaydi acilir. Kamera ya da tek dugum tek basina bildirim acmaz.
 Bildirim hicbir kuruma gonderilmez, yalnizca panelin Itfaiye sayfasinda gosterilir.
 """
 import base64
@@ -18,14 +18,13 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, ValidationError
 
-from alici import KAYIP_MS, utc_ms
+from alici import utc_ms
 from uzak import esit
 
 EN_COK_BAYT = 300_000
 SESSIZ_SN = 30
-ALARM_MS = 120_000        # sensor alarmi bu kadar sure gecerli sayilir
-YALNIZ_MS = 5_000         # sensor yokken tespit bu kadar surmeli, anlik yanlis tespit ihbar acmasin
-KOPUK_MS = 15_000         # iki kare arasi bundan uzunsa tespit kesintisiz sayilmaz
+ALGILAMA_MS = 120_000     # dugumun algilamasi bu kadar sure gecerli sayilir
+EN_AZ_DUGUM = 2           # bildirim icin algilamasi gereken dugum sayisi
 GORUNTU_MS = 60_000       # kameranin dogrulamasi bu kadar sure gecerli sayilir
 TEKRAR_MS = 600_000       # ayni olay icin ikinci bildirim acilmaz
 KAYNAK = "kamera"
@@ -39,6 +38,30 @@ CREATE TABLE IF NOT EXISTS bildirim (
   dugum TEXT, sensor TEXT NOT NULL, kamera TEXT NOT NULL, konum TEXT, kime TEXT NOT NULL,
   foto INTEGER NOT NULL, teslim INTEGER
 )"""
+
+
+def algilayanlar(db, simdi: int) -> list[dict]:
+    """Son ALGILAMA_MS icinde yangin suphesi (DUSUK ve ustu duzey) ya da alarm bildiren dugumler, ilk algilayan basta."""
+    alt, d = simdi - ALGILAMA_MS, {}
+    for r in db.sorgu("""SELECT dugum, MIN(alis) ilk, MAX(alis) zaman, MAX(CASE duzey WHEN 'YUKSEK' THEN 3 WHEN 'ORTA' THEN 2 ELSE 1 END) en
+                         FROM olcum WHERE alis > ? AND alis <= ? AND duzey IN ('DUSUK','ORTA','YUKSEK') GROUP BY dugum""", (alt, simdi)):
+        d[r["dugum"]] = {"dugum": r["dugum"], "ilk": r["ilk"], "zaman": r["zaman"], "neden": "", "deneme": False,
+                         "duzey": ("DUSUK", "ORTA", "YUKSEK")[r["en"] - 1]}
+    for r in db.sorgu("SELECT dugum, alis, ayrinti FROM olay WHERE tur='alarm' AND alis > ? AND alis <= ? ORDER BY alis", (alt, simdi)):
+        a = json.loads(r["ayrinti"] or "{}")
+        al = a.get("alarm") if isinstance(a.get("alarm"), dict) else a
+        kaynak = str(a.get("kaynak") or "")
+        ad = al.get("id") or (kaynak if kaynak.startswith("N") else r["dugum"])     # panel_sunucu.son_alarm ile ayni
+        if not ad:
+            continue
+        neden = str(al.get("neden") or "")
+        x = d.setdefault(ad, {"dugum": ad, "ilk": r["alis"], "zaman": 0, "neden": "", "deneme": True, "duzey": al.get("duzey")})
+        x["ilk"], x["zaman"] = min(x["ilk"], r["alis"]), max(x["zaman"], r["alis"])
+        if neden != "deneme":
+            x["deneme"], x["neden"] = False, neden
+        elif x["deneme"]:
+            x["neden"] = neden
+    return sorted(d.values(), key=lambda x: (x["ilk"], x["dugum"]))
 
 
 class Kare(BaseModel):
@@ -61,7 +84,6 @@ class KameraKayit:
         self.foto, self.foto_zaman = b"", 0
         self.dogru: dict | None = None          # kameranin son dogrulamasi
         self.dogru_foto = b""
-        self.dogru_bas = 0                      # kesintisiz tespitin baslangici, 0 = su an tespit yok
         self.canli, self.acik = 0.0, False
         self.izlenme = float("-inf")
         with merkez.db.kilit:
@@ -73,55 +95,32 @@ class KameraKayit:
             self.acik = False
             self.m.kaynak_durum(KAYNAK, "YOK", "kameradan haber yok")
 
-    def _sensor(self, simdi: int) -> dict | None:
-        """Son sensor alarmi; yoksa su an ORTA/YUKSEK duzeydeki dugum."""
-        r = self.m.db.sorgu("SELECT * FROM olay WHERE tur='alarm' AND alis > ? AND alis <= ? ORDER BY alis DESC LIMIT 1",
-                            (simdi - ALARM_MS, simdi))
-        dugum, neden, duzey, zaman = None, "", None, 0
-        if r:
-            a = json.loads(r[0]["ayrinti"] or "{}")
-            al = a.get("alarm") if isinstance(a.get("alarm"), dict) else {}
-            dugum = al.get("id") or r[0]["dugum"]
-            neden, duzey, zaman = str(al.get("neden") or a.get("neden") or ""), al.get("duzey") or a.get("duzey"), r[0]["alis"]
-        else:
-            r = self.m.db.sorgu("""SELECT * FROM olcum WHERE id IN (SELECT MAX(id) FROM olcum GROUP BY dugum)
-                                   AND alis > ? AND duzey IN ('ORTA','YUKSEK') ORDER BY duzey DESC LIMIT 1""", (simdi - KAYIP_MS,))
-            if not r:
-                return None
-            dugum, duzey, zaman = r[0]["dugum"], r[0]["duzey"], r[0]["alis"]
-        o = self.m.db.sorgu("SELECT T, H, gaz_mv, alev_mv FROM olcum WHERE dugum=? ORDER BY id DESC LIMIT 1", (dugum,))
-        return {"dugum": dugum, "neden": neden, "duzey": duzey, "zaman": zaman, **(o[0] if o else {})}
-
     def _bildir(self, simdi: int):
         if not self.dogru or simdi - self.dogru["zaman"] > GORUNTU_MS:
             return
-        s = self._sensor(simdi)
-        if not s and not (self.dogru_bas and simdi - self.dogru_bas >= YALNIZ_MS):
+        d = algilayanlar(self.m.db, simdi)
+        if len(d) < EN_AZ_DUGUM:
             return
         # deneme alarmi, arkasindan gelen gercek alarmin bildirimini engellemesin
-        deneme = int(bool(s) and s["neden"] == "deneme")
-        son = self.m.db.sorgu("SELECT id, dugum FROM bildirim WHERE zaman > ? AND deneme <= ? ORDER BY id DESC LIMIT 1",
-                              (simdi - TEKRAR_MS, deneme))
-        dugum = s["dugum"] if s else None
-        if son and (son[0]["dugum"] or not s or deneme):
+        deneme = int(sum(not x["deneme"] for x in d) < EN_AZ_DUGUM)
+        if self.m.db.sorgu("SELECT 1 FROM bildirim WHERE zaman > ? AND deneme <= ? LIMIT 1", (simdi - TEKRAR_MS, deneme)):
             return
+        for x in d:
+            o = self.m.db.sorgu("SELECT T, H, gaz_mv, alev_mv FROM olcum WHERE dugum=? ORDER BY id DESC LIMIT 1", (x["dugum"],))
+            x.update(o[0] if o else {})
         with self.harita.kilit:
-            konum = self.harita.veri["konumlar"].get(dugum) if dugum else None
-        sensor, konum = json.dumps(s or {}, ensure_ascii=False), json.dumps(konum) if konum else None
+            konum = next((k for x in d if (k := self.harita.veri["konumlar"].get(x["dugum"]))), None)
+        dugum = d[0]["dugum"]       # ilk algilayan
         with self.m.db.kilit:
-            if son:         # kameranin tek basina actigi ihbari sensor de dogruladi
-                bid = son[0]["id"]
-                self.m.db.db.execute("UPDATE bildirim SET dugum=?, sensor=?, konum=? WHERE id=?", (dugum, sensor, konum, bid))
-            else:
-                bid = self.m.db.db.execute(
-                    "INSERT INTO bildirim (zaman,deneme,dugum,sensor,kamera,konum,kime,foto) VALUES (?,?,?,?,?,?,?,?)",
-                    (simdi, deneme, dugum, sensor, json.dumps(self.dogru), konum, json.dumps(KIME, ensure_ascii=False),
-                     int(bool(self.dogru_foto)))).lastrowid
+            bid = self.m.db.db.execute(
+                "INSERT INTO bildirim (zaman,deneme,dugum,sensor,kamera,konum,kime,foto) VALUES (?,?,?,?,?,?,?,?)",
+                (simdi, deneme, dugum, json.dumps({"dugumler": d}, ensure_ascii=False), json.dumps(self.dogru),
+                 json.dumps(konum) if konum else None, json.dumps(KIME, ensure_ascii=False), int(bool(self.dogru_foto)))).lastrowid
             self.m.db.db.commit()
-        if self.dogru_foto and not son:
+        if self.dogru_foto:
             with open(os.path.join(self.klasor, f"{bid}.jpg"), "wb") as f:
                 f.write(self.dogru_foto)
-        ayr = {"bildirim": bid, "sensor": dugum, "deneme": bool(deneme), "guncelleme": bool(son)}
+        ayr = {"bildirim": bid, "sensor": ", ".join(x["dugum"] for x in d), "deneme": bool(deneme)}
         oid = self.m.db.olay_ekle(dugum, None, None, None, simdi, "itfaiye_sanal", ayr, "sunucu", None)
         self.m.yayinla({"tip": "olay", "id": oid, "dugum": dugum, "tur": "itfaiye_sanal", "alis": simdi, "ayrinti": ayr})
         self.m.yayinla({"tip": "bildirim"})
@@ -143,14 +142,9 @@ class KameraKayit:
                 self.m.kaynak_durum(KAYNAK, "BAGLI")
             if foto:
                 self.foto, self.foto_zaman = foto, simdi
-            onceki = self.son["zaman"] if self.son else 0
             self.son = {**k.model_dump(exclude={"foto"}), "zaman": simdi, "foto_zaman": self.foto_zaman}
             if k.dogrulandi and k.durum == 0:
                 self.dogru, self.dogru_foto = self.son, self.foto
-                if not self.dogru_bas or simdi - onceki > KOPUK_MS:
-                    self.dogru_bas = simdi
-            else:
-                self.dogru_bas = 0
             self.m.yayinla({"tip": "kamera", **self.son})
             self._bildir(simdi)
 

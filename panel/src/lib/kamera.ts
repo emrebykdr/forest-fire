@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { getir, useCanli, useSimdi } from "./veri"
+import { getir, useCanli, useSimdi, type Duzey } from "./veri"
 
 export interface KameraKare {
   durum: number
@@ -11,12 +11,23 @@ export interface KameraKare {
   foto_zaman: number
 }
 
+export interface IhbarDugumu {
+  dugum: string
+  neden: string
+  duzey: Duzey | null
+  zaman: number
+  T?: number | null
+  H?: number | null
+  gaz_mv?: number | null
+  alev_mv?: number | null
+}
+
 export interface Bildirim {
   id: number
   zaman: number
   deneme: number
-  dugum: string | null // null: ihbari kamera tek basina acti
-  sensor: { neden?: string; duzey?: string; zaman?: number; T?: number | null; H?: number | null; gaz_mv?: number | null; alev_mv?: number | null }
+  dugum: string // ilk algilayan
+  sensor: { dugumler: IhbarDugumu[] }
   kamera: KameraKare
   konum: { lat: number; lon: number } | null
   kime: string[]

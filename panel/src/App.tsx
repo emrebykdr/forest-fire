@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react"
 import { MotionConfig, motion } from "motion/react"
 import { BellRing, LayoutDashboard, Map as HaritaIkonu, Moon, Radio, ShieldCheck, Siren, Sun, Trees, Video, Volume2, VolumeX } from "lucide-react"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { CanliBaglam, sistemOzeti, useCanli, useCanliKaynak, useSimdi, yasHesapla } from "@/lib/veri"
+import { algilayanlar, CanliBaglam, sistemOzeti, useCanli, useCanliKaynak, useSimdi } from "@/lib/veri"
 import { cn } from "@/lib/utils"
 import { saat } from "@/lib/bicim"
 import { AlarmEkrani, AlarmIkonu, useAlarmFazi } from "@/components/AlarmEkrani"
@@ -80,12 +80,17 @@ function Govde() {
   const simdi = useSimdi()
   const oz = durum ? sistemOzeti(durum, canli.saatFarki, simdi) : null
   const ihbarlar = useYeniIhbarlar(simdi + canli.saatFarki)
-  const alarm = (oz?.alarm ?? 0) > 0 || ihbarlar.length > 0
-  const alarmlar = (durum?.dugumler ?? []).filter(
-    (d) => (d.duzey === "ORTA" || d.duzey === "YUKSEK") && yasHesapla(d, canli.saatFarki, simdi).cevrimici,
-  )
+  // 1 dugum: uyari, 2 dugum: kamera ekrani, kamera da gorurse: ihbar
+  const alarmlar = algilayanlar(durum, canli.saatFarki, simdi)
+  const kameraAc = alarmlar.length >= 2
+  const alarm = alarmlar.length > 0 || ihbarlar.length > 0
   const siren = useSiren()
-  const uyari = useAlarmFazi([...alarmlar.map((d) => d.dugum), ...ihbarlar.map((b) => `ihbar-${b.id}`)], siren.cal, siren.durdur)
+  const uyari = useAlarmFazi(
+    [...alarmlar.map((d) => d.dugum), ...(kameraAc ? ["kamera-ekrani"] : []), ...ihbarlar.map((b) => `ihbar-${b.id}`)],
+    kameraAc,
+    siren.cal,
+    siren.durdur,
+  )
   const sayfa = SAYFALAR.find((s) => s.yol === yol)!
   const kaynaklar = durum ? Object.entries(durum.kaynaklar) : []
   const kaynakAcik = kaynaklar.some(([, k]) => k.durum === "BAGLI" || k.durum === "DINLIYOR")
@@ -166,12 +171,12 @@ function Govde() {
                 alarm ? "border-duzey-orta/40 bg-zemin-orta" : "bg-card",
               )}
             >
-              {uyari.faz === "ikon" && alarm && <AlarmIkonu adlar={[...alarmlar.map((d) => d.dugum), ...(ihbarlar.length ? ["Kamera"] : [])]} buyut={uyari.buyut} />}
+              {uyari.faz === "ikon" && alarm && <AlarmIkonu adlar={[...alarmlar.map((d) => d.dugum), ...(ihbarlar.length ? ["İhbar"] : [])]} buyut={uyari.buyut} />}
               <h1 className="baslik shrink-0 text-xl tracking-[-0.01em]">{sayfa.ad}</h1>
               <span className="hidden h-5 border-l md:block" aria-hidden />
               {alarm ? (
                 <span className="etiket-mono hidden items-center gap-1.5 whitespace-nowrap text-metin-orta uppercase lg:inline-flex">
-                  {[oz?.alarm ? `${oz.alarm} düğümde alarm` : "", ihbarlar.length ? "kamera yangın gördü" : ""].filter(Boolean).join(" · ")}
+                  {ihbarlar.length ? "Yangın ihbarı oluşturuldu" : kameraAc ? `${alarmlar.length} düğüm algıladı, kamera kontrol ediyor` : "1 düğüm yangın algıladı"}
                 </span>
               ) : (
                 <span className="etiket-mono hidden text-foreground uppercase sm:inline">

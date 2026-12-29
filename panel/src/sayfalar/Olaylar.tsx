@@ -40,7 +40,6 @@ export function olayAciklama(o: Olay): { metin: string; duzey?: Duzey } {
       }
     }
     case "itfaiye_sanal":
-      if (a.guncelleme) return { metin: `${a.bildirim} numaralı ihbarı ${a.sensor} sensörü de doğruladı (simülasyon)` }
       return { metin: `İtfaiye ekranında ${a.bildirim} numaralı ${a.deneme ? "deneme ihbarı" : "ihbar"} açıldı (simülasyon)` }
     case "YENIDEN_BASLADI":
       return { metin: `Açılış numarası ${a.onceki_boot} → ${a.yeni_boot}. Sunucu sıra numarasını sıfırladı` }

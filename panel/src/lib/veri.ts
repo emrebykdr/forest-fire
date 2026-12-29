@@ -33,6 +33,7 @@ export interface DugumDurum extends Olcum {
   gun_mesaj: number
   gun_iyi: number
   son_alarm: number | null
+  algilama: number | null // son yangin suphesi, sunucu son 2 dakikaya bakar
   son_acilis: number | null
 }
 
@@ -175,7 +176,7 @@ export function useCanliKaynak(): Canli {
 function olcumuIsle(d: Durum, m: CanliMesaj): Durum {
   if (m.tip !== "olcum") return d
   const dugumler = d.dugumler.map((x) =>
-    x.dugum === m.dugum ? { ...x, ...m, saat: !!m.ts_duz } : x,
+    x.dugum === m.dugum ? { ...x, ...m, saat: !!m.ts_duz, algilama: m.duzey !== "NORMAL" ? m.alis : x.algilama } : x,
   )
   return { ...d, dugumler }
 }
@@ -185,6 +186,13 @@ export const KAYIP_MS = 15_000
 export function yasHesapla(d: DugumDurum, saatFarki: number, simdi = Date.now()) {
   const yas = Math.max(0, simdi + saatFarki - d.alis)
   return { yas, cevrimici: yas < KAYIP_MS }
+}
+
+const ALGILAMA_MS = 120_000 // sunucudaki kamera_api.ALGILAMA_MS ile ayni
+
+/** Son 2 dakikada yangin suphesi bildiren dugumler. Biri uyari, ikisi kamera ekrani demektir. */
+export function algilayanlar(d: Durum | null, saatFarki: number, simdi: number) {
+  return (d?.dugumler ?? []).filter((x) => x.algilama && simdi + saatFarki - x.algilama < ALGILAMA_MS)
 }
 
 export function useSimdi(aralik = 1000) {
